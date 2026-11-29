@@ -1,16 +1,34 @@
-# React + Vite
+# Offers NOW (Hyperlocal Savings Platform)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A full-stack platform connecting local businesses, city franchises, and smart consumers with verified discounts.
 
-Currently, two official plugins are available:
+## Project Structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```
+Offers/
+├── client/          # Frontend React + Vite application
+│   ├── src/         # UI Components, Pages, Context, etc.
+│   └── package.json
+├── server/          # Backend Node.js + Express API
+│   ├── src/         # Server entry, routes, controllers, etc.
+│   └── package.json
+└── package.json     # Root orchestration scripts
+```
 
-## React Compiler
+## Running the Project
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### 1. Frontend (Client)
+```bash
+cd client
+npm install
+npm run dev
+```
+Runs at: `http://localhost:5173`
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+### 2. Backend (Server)
+```bash
+cd server
+npm install
+npm run dev
+```
+Runs at: `http://localhost:5000`

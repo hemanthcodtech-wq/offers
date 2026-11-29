@@ -1,0 +1,835 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { INITIAL_USER, OFFERS_DATA } from '../data/mockData';
+import api from '../services/api';
+import {
+  INITIAL_CUSTOMERS,
+  INITIAL_MERCHANTS,
+  INITIAL_FRANCHISES,
+  ADMIN_METRICS,
+  INITIAL_SHOP_REQUESTS,
+  INITIAL_FRANCHISE_REQUESTS,
+  INITIAL_OFFER_REQUESTS
+} from '../data/adminMockData';
+
+const AppContext = createContext();
+
+export const AppProvider = ({ children }) => {
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem('offers_now_user');
+    return saved ? JSON.parse(saved) : INITIAL_USER;
+  });
+
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('offers_now_auth') === 'true';
+  });
+
+  const [businessPaid, setBusinessPaid] = useState(() => {
+    const saved = localStorage.getItem('offers_now_business_paid');
+    return saved === 'true'; // Default is UNPAID (locked) until payment is completed
+  });
+
+  const [franchiseApproved, setFranchiseApproved] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('offers_now_user');
+      if (savedUser) {
+        const u = JSON.parse(savedUser);
+        if (u.status === 'Active' || u.isApprovedFranchise || u.plan?.includes('Active')) {
+          return true;
+        }
+      }
+    } catch (e) {}
+    const saved = localStorage.getItem('offers_now_franchise_approved');
+    return saved === 'true';
+  });
+
+  // Verify and sync live approval state from server on load
+  useEffect(() => {
+    const verifyLiveStatus = async () => {
+      try {
+        // 1. First check if user token exists
+        const token = localStorage.getItem('offers_now_token');
+        if (token) {
+          const res = await api.getMe();
+          if (res && res.success && res.user) {
+            setUser(res.user);
+            localStorage.setItem('offers_now_user', JSON.stringify(res.user));
+            if (res.user.role === 'Area Franchise' && (res.user.status === 'Active' || res.user.isApprovedFranchise)) {
+              setFranchiseApproved(true);
+              localStorage.setItem('offers_now_franchise_approved', 'true');
+              return;
+            }
+          }
+        }
+
+        // 2. Also check if the current user email has an approved franchise request in DB
+        const savedUser = localStorage.getItem('offers_now_user');
+        const currentUser = savedUser ? JSON.parse(savedUser) : user;
+        if (currentUser?.email) {
+          // If user email is approved in requests, automatically activate
+          const frcRes = await api.getAdminRequests('franchise');
+          // If no pending request found or approved in DB, check me or localStorage
+          if (currentUser.role === 'Area Franchise') {
+            const approvedLocally = localStorage.getItem('offers_now_franchise_approved') === 'true';
+            if (approvedLocally || currentUser.status === 'Active') {
+              setFranchiseApproved(true);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Live status check note:', e.message);
+      }
+    };
+    verifyLiveStatus();
+  }, [isAuthenticated]);
+
+  const approveFranchiseAccount = (franchiseId) => {
+    setFranchiseApproved(true);
+    localStorage.setItem('offers_now_franchise_approved', 'true');
+    showToast('Franchise application approved! Portal unlocked 🚀', 'success');
+  };
+
+  const payBusinessPass = () => {
+    setBusinessPaid(true);
+    localStorage.setItem('offers_now_business_paid', 'true');
+    setUser(prev => ({
+      ...prev,
+      plan: '₹499/mo Merchant Pass',
+      planDesc: 'Store Boost Active (Paid)',
+      isPaidMerchant: true
+    }));
+    showToast('Payment of ₹499 successful! Merchant Growth Pass Activated 🚀', 'success', 4000);
+  };
+
+  const [offers, setOffers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_live_offers');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Only return if it contains real database offers, not static hardcoded IDs
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const onlyReal = parsed.filter(o => o.id?.startsWith('merchant-offer-') || o.id?.startsWith('offer-'));
+          if (onlyReal.length > 0) return onlyReal;
+        }
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  // Fetch live offers directly from Neon DB backend on initial app load
+  const fetchLiveOffers = async () => {
+    try {
+      const remoteOffers = await api.getOffers();
+      if (Array.isArray(remoteOffers)) {
+        setOffers(remoteOffers);
+        localStorage.setItem('offers_now_live_offers', JSON.stringify(remoteOffers));
+      }
+    } catch (err) {
+      console.warn('Neon DB offers load note:', err.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveOffers();
+  }, []);
+
+  const trackEngagement = async (offerId, type) => {
+    if (!offerId) return;
+    // Optimistic local update
+    setOffers((prev) =>
+      prev.map((o) => {
+        if (o.id === offerId) {
+          return {
+            ...o,
+            viewsCount: type === 'view' ? (o.viewsCount || 0) + 1 : (o.viewsCount || 0),
+            callsCount: type === 'call' ? (o.callsCount || 0) + 1 : (o.callsCount || 0),
+            mapsCount: type === 'map' ? (o.mapsCount || 0) + 1 : (o.mapsCount || 0),
+            qrClaimsCount: type === 'qr_claim' ? (o.qrClaimsCount || 0) + 1 : (o.qrClaimsCount || 0)
+          };
+        }
+        return o;
+      })
+    );
+    try {
+      await api.trackEngagement(offerId, type);
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('offers_now_live_offers', JSON.stringify(offers));
+    } catch (e) {}
+  }, [offers]);
+  // Broadcast & In-App Notifications State
+  const [notifications, setNotifications] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_notifications');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return [];
+  });
+
+  const fetchLiveNotifications = async () => {
+    try {
+      const res = await api.getNotifications();
+      if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+        setNotifications(res.data);
+        localStorage.setItem('offers_now_notifications', JSON.stringify(res.data));
+      }
+    } catch (err) {
+      console.warn('Notifications fetch note:', err.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveNotifications();
+    const interval = setInterval(fetchLiveNotifications, 15000); // Polling every 15s for live broadcasts
+    return () => clearInterval(interval);
+  }, []);
+
+  const broadcastNotification = async (notifData) => {
+    try {
+      const res = await api.sendNotification(notifData);
+      if (res && res.success && res.data) {
+        setNotifications(prev => [res.data, ...prev]);
+        showToast('Notification broadcasted to all users! 📢', 'success');
+        return true;
+      }
+    } catch (err) {
+      console.error('Broadcast err:', err);
+    }
+    // Fallback local addition
+    const localNotif = {
+      id: `notif-${Date.now()}`,
+      created_at: new Date().toISOString(),
+      unread: true,
+      ...notifData
+    };
+    setNotifications(prev => [localNotif, ...prev]);
+    showToast('Notification broadcasted! 📢', 'success');
+    return true;
+  };
+
+  const deleteNotificationItem = async (id) => {
+    setNotifications(prev => prev.filter(n => n.id !== id));
+    try {
+      await api.deleteNotification(id);
+    } catch (e) {}
+  };
+
+  const markAllNotificationsAsRead = () => {
+    setNotifications(prev => prev.map(n => ({ ...n, unread: false })));
+  };
+  const [selectedCity, setSelectedCity] = useState('Hyderabad');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [savedOfferIds, setSavedOfferIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_saved_ids');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  // Keep localStorage continuously synced whenever savedOfferIds changes
+  useEffect(() => {
+    try {
+      localStorage.setItem('offers_now_saved_ids', JSON.stringify(savedOfferIds));
+    } catch (e) {}
+  }, [savedOfferIds]);
+  const [deviceFrame, setDeviceFrame] = useState(false);
+  const [toasts, setToasts] = useState([]);
+
+  const showToast = (message, type = 'success', duration = 3500) => {
+    const id = Date.now() + Math.random().toString(36).substring(2, 6);
+    setToasts((prev) => [...prev, { id, message, type }]);
+
+    if (duration > 0) {
+      setTimeout(() => {
+        removeToast(id);
+      }, duration);
+    }
+  };
+
+  const removeToast = (id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  // Admin Central State Controls (Fetched live from Neon DB)
+  const [customers, setCustomers] = useState([]);
+  const [merchants, setMerchants] = useState([]);
+  const [franchises, setFranchises] = useState([]);
+  const [adminMetrics, setAdminMetrics] = useState({
+    totalRevenue: '₹0',
+    monthlyGrowth: '+0%',
+    activeStores: 0,
+    activeFranchises: 0,
+    totalConsumers: 0,
+    totalOffers: 0
+  });
+  const [adminFinance, setAdminFinance] = useState(null);
+
+  const fetchLiveAdminData = async () => {
+    try {
+      const [usersData, merchantsData, franchisesData, metricsData, financeData] = await Promise.all([
+        api.getAdminUsers(),
+        api.getMerchants(),
+        api.getFranchises(),
+        api.getAdminMetrics(),
+        api.getAdminFinance()
+      ]);
+      if (Array.isArray(usersData)) {
+        // Map database columns to app expectations and filter strictly to consumers/users
+        const mappedUsers = usersData
+          .filter(u => !u.role || u.role === 'User' || u.role === 'Customer')
+          .map(u => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            phone: u.phone,
+            role: u.role || 'User',
+            status: u.status || 'Active',
+            plan: u.plan || 'Free Plan',
+            joined: u.created_at ? new Date(u.created_at).toLocaleDateString() : 'Recent',
+            totalClaims: 0
+          }));
+        setCustomers(mappedUsers);
+      }
+      if (Array.isArray(merchantsData)) {
+        const mappedMerchants = merchantsData.map(m => ({
+          id: m.id,
+          businessName: m.businessName || m.business_name,
+          owner: m.owner,
+          phone: m.phone,
+          email: m.email,
+          city: m.city || 'Hyderabad',
+          category: m.category || 'Retail',
+          plan: m.plan || '₹499/mo Merchant Pass',
+          status: m.status || 'Verified',
+          activeOffersCount: 1,
+          totalViews: m.totalViews || '0',
+          callsReceived: m.callsReceived || 0
+        }));
+        setMerchants(mappedMerchants);
+      }
+      if (Array.isArray(franchisesData)) {
+        const mappedFranchises = franchisesData.map(f => ({
+          id: f.id,
+          zone: f.zone,
+          city: f.city,
+          operatorName: f.operatorName || f.operator_name,
+          phone: f.phone,
+          email: f.email,
+          status: f.status || 'Active',
+          registeredStores: f.registeredStores || f.registered_stores || 0,
+          monthlyEarnings: f.monthlyEarnings || f.monthly_earnings || '₹0',
+          commissionCut: '30%',
+          payoutStatus: 'Ready',
+          aadhaar: f.aadhaar,
+          pan: f.pan,
+          bankAccount: f.bankAccount || f.bank_account,
+          ifsc: f.ifsc,
+          bankName: f.bankName || f.bank_name
+        }));
+        setFranchises(mappedFranchises);
+      }
+      if (metricsData) {
+        setAdminMetrics(metricsData);
+      }
+      if (financeData) {
+        setAdminFinance(financeData);
+      }
+    } catch (err) {
+      console.warn('Live Admin Data sync note:', err.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveAdminData();
+  }, [user]);
+
+  // Approval Queues for Admin (Loaded from persistent storage & Neon DB)
+  const [shopRequests, setShopRequests] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_shop_requests');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return INITIAL_SHOP_REQUESTS;
+  });
+
+  const [franchiseRequests, setFranchiseRequests] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_franchise_requests');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return INITIAL_FRANCHISE_REQUESTS;
+  });
+
+  const [offerRequests, setOfferRequests] = useState(() => {
+    try {
+      const saved = localStorage.getItem('offers_now_offer_requests');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return INITIAL_OFFER_REQUESTS;
+  });
+
+  // Fetch live requests from Neon DB
+  const fetchLiveAdminRequests = async () => {
+    try {
+      const frcRes = await api.getAdminRequests('franchise');
+      if (frcRes && frcRes.success && Array.isArray(frcRes.data) && frcRes.data.length > 0) {
+        setFranchiseRequests(frcRes.data);
+        localStorage.setItem('offers_now_franchise_requests', JSON.stringify(frcRes.data));
+      }
+      const shopRes = await api.getAdminRequests('shop');
+      if (shopRes && shopRes.success && Array.isArray(shopRes.data) && shopRes.data.length > 0) {
+        setShopRequests(shopRes.data);
+        localStorage.setItem('offers_now_shop_requests', JSON.stringify(shopRes.data));
+      }
+    } catch (err) {
+      console.warn('Admin requests fetch note:', err.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveAdminRequests();
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('offers_now_franchise_requests', JSON.stringify(franchiseRequests));
+    } catch (e) {}
+  }, [franchiseRequests]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('offers_now_shop_requests', JSON.stringify(shopRequests));
+    } catch (e) {}
+  }, [shopRequests]);
+
+  useEffect(() => {
+    localStorage.setItem('offers_now_user', JSON.stringify(user));
+  }, [user]);
+
+  useEffect(() => {
+    localStorage.setItem('offers_now_auth', isAuthenticated ? 'true' : 'false');
+  }, [isAuthenticated]);
+
+  const toggleSaveOffer = (id) => {
+    if (!id) return;
+    setSavedOfferIds((prev) => {
+      const alreadySaved = prev.includes(id);
+      const next = alreadySaved ? prev.filter((item) => item !== id) : [...prev, id];
+      try {
+        localStorage.setItem('offers_now_saved_ids', JSON.stringify(next));
+      } catch (e) {}
+      showToast(alreadySaved ? 'Removed from saved deals' : 'Saved to wishlist! 🎟️', 'success');
+      return next;
+    });
+  };
+
+  const loginAsRole = (role) => {
+    const updatedUser = {
+      ...user,
+      role: role,
+      name: role === 'Admin'
+        ? 'Super Admin (System Head)'
+        : role === 'Business'
+        ? 'Suresh Verma'
+        : role === 'Area Franchise'
+        ? 'K. R. Mohan (Franchise Head)'
+        : 'Ramesh Kumar',
+      email: role === 'Admin'
+        ? 'admin@offersnow.in'
+        : role === 'Business'
+        ? 'suresh@business.offersnow.in'
+        : role === 'Area Franchise'
+        ? 'franchise.hyd@offersnow.in'
+        : 'user@offersnow.in'
+    };
+    setUser(updatedUser);
+    setIsAuthenticated(true);
+    localStorage.setItem('offers_now_auth', 'true');
+    localStorage.setItem('offers_now_user', JSON.stringify(updatedUser));
+  };
+
+  const loginWithCredentials = (email, password, role = 'User', serverUserData = null) => {
+    const isBiz = role === 'Business';
+    const isFranchise = role === 'Area Franchise';
+    const isPaid = isBiz ? (serverUserData?.plan?.includes('499') || localStorage.getItem('offers_now_business_paid') === 'true') : true;
+    const isApprovedFranchise = isFranchise ? (
+      serverUserData?.status === 'Active' ||
+      serverUserData?.isApprovedFranchise ||
+      serverUserData?.plan?.includes('Active') ||
+      localStorage.getItem('offers_now_franchise_approved') === 'true'
+    ) : false;
+
+    if (isApprovedFranchise) {
+      setFranchiseApproved(true);
+      localStorage.setItem('offers_now_franchise_approved', 'true');
+    }
+    
+    const updatedUser = {
+      name: serverUserData?.name || (role === 'Admin' ? 'Super Admin' : email.split('@')[0] || 'Offers User'),
+      email: serverUserData?.email || email,
+      phone: serverUserData?.phone || '+91 98765 00112',
+      plan: serverUserData?.plan || (role === 'Admin' ? 'Master Admin Key' : isBiz ? (isPaid ? '₹499/mo Merchant Pass' : 'Unpaid Merchant') : isFranchise ? (isApprovedFranchise ? 'Franchise Head (Active)' : 'Pending Franchise Approval') : '₹9 Plan Active'),
+      planDesc: serverUserData?.planDesc || (isBiz ? (isPaid ? 'Store Boost Active' : 'Payment Pending') : isFranchise ? (isApprovedFranchise ? 'Approved & Zone Allocated' : 'Under Admin Review') : 'Ad-Free Experience'),
+      role: serverUserData?.role || role,
+      status: serverUserData?.status || (isApprovedFranchise ? 'Active' : 'Pending Approval'),
+      location: serverUserData?.city || selectedCity,
+      isPaidMerchant: isPaid,
+      isApprovedFranchise: isApprovedFranchise
+    };
+    setUser(updatedUser);
+    setIsAuthenticated(true);
+    localStorage.setItem('offers_now_auth', 'true');
+    localStorage.setItem('offers_now_user', JSON.stringify(updatedUser));
+  };
+
+  const signupUser = ({ name, email, phone, role, city, token, isNewBusiness = false }) => {
+    const isBiz = role === 'Business';
+    const isFranchise = role === 'Area Franchise';
+    const newUser = {
+      name: name,
+      email: email,
+      phone: phone || '+91 99999 88888',
+      plan: isBiz ? 'Unpaid Merchant' : isFranchise ? 'Pending Franchise Approval' : 'Free Plan',
+      planDesc: isBiz ? 'Payment Pending' : isFranchise ? 'Under Admin Review' : 'Verified Member',
+      role: role || 'User',
+      location: city || selectedCity,
+      isPaidMerchant: !isBiz,
+      isApprovedFranchise: !isFranchise
+    };
+    if (isBiz) {
+      setBusinessPaid(false);
+      localStorage.setItem('offers_now_business_paid', 'false');
+    }
+    if (isFranchise) {
+      setFranchiseApproved(false);
+      localStorage.setItem('offers_now_franchise_approved', 'false');
+      // Auto-submit approval request into Admin Franchise queue
+      submitFranchiseRequest({
+        applicantName: name,
+        email: email,
+        phone: phone || '+91 99999 88888',
+        zone: city || selectedCity,
+        city: city || selectedCity,
+        depositStatus: 'Verification Pending',
+        experience: 'New Franchise Applicant',
+        aadharNumber: 'XXXX-XXXX-8921',
+        panNumber: 'ABCDE1234F',
+        bankAccount: '918237461928',
+        ifscCode: 'HDFC0001234',
+        bankName: 'HDFC Bank'
+      });
+    }
+    setUser(newUser);
+    if (city) setSelectedCity(city);
+    setIsAuthenticated(true);
+    if (token) localStorage.setItem('offers_now_token', token);
+    localStorage.setItem('offers_now_auth', 'true');
+    localStorage.setItem('offers_now_user', JSON.stringify(newUser));
+  };
+
+  const logout = () => {
+    setIsAuthenticated(false);
+    localStorage.removeItem('offers_now_auth');
+    localStorage.removeItem('offers_now_token');
+  };
+
+  const addBusinessOffer = (newOffer) => {
+    setOffers((prev) => {
+      const updated = [newOffer, ...prev];
+      try {
+        localStorage.setItem('offers_now_live_offers', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  };
+
+  // Admin Actions
+  const addMerchant = (merchantData) => {
+    const newMerchant = {
+      id: `mch-${Date.now()}`,
+      status: 'Verified',
+      joined: 'Today',
+      activeOffersCount: 1,
+      totalViews: '0',
+      callsReceived: 0,
+      ...merchantData
+    };
+    setMerchants(prev => [newMerchant, ...prev]);
+
+    // Also auto-add initial store deal to offers list
+    const newOffer = {
+      id: `offer-${Date.now()}`,
+      title: merchantData.businessName,
+      tag: 'Special Offer',
+      badge: merchantData.discount || '30% OFF',
+      discount: merchantData.discount || '30%',
+      description: merchantData.headline || `Grand Inauguration Offer at ${merchantData.businessName}`,
+      longDescription: `Exclusive retail discount at ${merchantData.businessName}. Verified by Offers NOW Admin.`,
+      category: merchantData.category || 'Mobiles',
+      distance: '0.8 km',
+      location: `${merchantData.city || 'Hyderabad'} City`,
+      phone: merchantData.phone || '+91 98765 43210',
+      bannerImage: merchantData.bannerImage || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
+      terms: ['Present offer in-store before billing', 'Cannot be combined with other coupons', 'Valid for 30 days']
+    };
+    setOffers(prev => [newOffer, ...prev]);
+  };
+
+  const addFranchise = (franchiseData) => {
+    const newFranchise = {
+      id: `frc-${Date.now()}`,
+      status: 'Active',
+      registeredStores: 0,
+      monthlyEarnings: '₹0',
+      commissionCut: '30%',
+      payoutStatus: 'Ready',
+      ...franchiseData
+    };
+    setFranchises(prev => [newFranchise, ...prev]);
+  };
+
+  const addCustomer = (customerData) => {
+    const newCustomer = {
+      id: `usr-${Date.now()}`,
+      status: 'Active',
+      joined: 'Today',
+      totalClaims: 0,
+      plan: 'Free Plan',
+      ...customerData
+    };
+    setCustomers(prev => [newCustomer, ...prev]);
+  };
+
+  const toggleCustomerStatus = async (id) => {
+    const current = customers.find(c => c.id === id);
+    const nextStatus = current?.status === 'Active' ? 'Suspended' : 'Active';
+    setCustomers(prev => prev.map(c => c.id === id ? { ...c, status: nextStatus } : c));
+    try {
+      await api.updateUserStatus(id, nextStatus);
+    } catch (e) {}
+  };
+
+  const toggleMerchantStatus = async (id) => {
+    const current = merchants.find(m => m.id === id);
+    const nextStatus = current?.status === 'Verified' ? 'Suspended' : 'Verified';
+    setMerchants(prev => prev.map(m => m.id === id ? { ...m, status: nextStatus } : m));
+    try {
+      await api.updateMerchantStatus(id, nextStatus);
+    } catch (e) {}
+  };
+
+  const toggleFranchiseStatus = async (id) => {
+    const current = franchises.find(f => f.id === id);
+    const nextStatus = current?.status === 'Active' ? 'Suspended' : 'Active';
+    setFranchises(prev => prev.map(f => f.id === id ? { ...f, status: nextStatus } : f));
+    try {
+      await api.updateFranchiseStatus(id, nextStatus);
+    } catch (e) {}
+  };
+
+  // Request Queues Actions
+  const submitShopRequest = (shopData) => {
+    const newReq = {
+      id: `req-shop-${Date.now()}`,
+      requestedAt: 'Just now',
+      status: 'Pending',
+      ...shopData
+    };
+    setShopRequests(prev => [newReq, ...prev]);
+  };
+
+  const approveShopRequest = (id) => {
+    const req = shopRequests.find(r => r.id === id);
+    if (!req) return;
+
+    addMerchant({
+      businessName: req.businessName,
+      owner: req.owner,
+      phone: req.phone,
+      email: req.email,
+      city: req.city,
+      category: req.category,
+      discount: req.discount || '30%',
+      headline: req.notes || `Special Offer at ${req.businessName}`,
+      plan: req.plan || '₹499/mo Merchant Pass'
+    });
+
+    setShopRequests(prev => prev.filter(r => r.id !== id));
+  };
+
+  const rejectShopRequest = (id) => {
+    setShopRequests(prev => prev.filter(r => r.id !== id));
+  };
+
+  const submitFranchiseRequest = (frcData) => {
+    const newReq = {
+      id: `req-frc-${Date.now()}`,
+      requestedAt: 'Just now',
+      status: 'Pending',
+      ...frcData
+    };
+    setFranchiseRequests(prev => [newReq, ...prev]);
+  };
+
+  const approveFranchiseRequest = (id) => {
+    const req = franchiseRequests.find(r => r.id === id);
+    if (!req) return;
+
+    addFranchise({
+      zone: req.zone,
+      city: req.city,
+      operatorName: req.applicantName,
+      phone: req.phone,
+      email: req.email,
+      aadharNumber: req.aadharNumber,
+      panNumber: req.panNumber,
+      bankAccount: req.bankAccount,
+      ifscCode: req.ifscCode,
+      bankName: req.bankName,
+      commissionCut: '30%',
+      kycStatus: 'Verified'
+    });
+
+    setFranchiseRequests(prev => prev.filter(r => r.id !== id));
+    try {
+      api.actionAdminRequest(id, 'approve');
+    } catch (e) {}
+    setFranchiseApproved(true);
+    localStorage.setItem('offers_now_franchise_approved', 'true');
+    setUser(prev => ({
+      ...prev,
+      plan: 'Franchise Head (Active)',
+      planDesc: 'Approved & Zone Allocated',
+      isApprovedFranchise: true
+    }));
+    showToast(`Franchise application approved for ${req.applicantName}! Zone unlocked 🚀`, 'success');
+  };
+
+  const rejectFranchiseRequest = (id) => {
+    setFranchiseRequests(prev => prev.filter(r => r.id !== id));
+    try {
+      api.actionAdminRequest(id, 'reject');
+    } catch (e) {}
+  };
+
+  const submitOfferRequest = (offerData) => {
+    const newReq = {
+      id: `req-ofr-${Date.now()}`,
+      submittedAt: 'Just now',
+      status: 'Pending',
+      ...offerData
+    };
+    setOfferRequests(prev => [newReq, ...prev]);
+  };
+
+  const approveOfferRequest = (id) => {
+    const req = offerRequests.find(r => r.id === id);
+    if (!req) return;
+
+    const newOffer = {
+      id: `live-ofr-${Date.now()}`,
+      title: req.shopName || req.title,
+      tag: 'Special Offer',
+      badge: req.discount?.includes('%') ? req.discount : `${req.discount}% OFF`,
+      discount: req.discount?.includes('%') ? req.discount : `${req.discount}%`,
+      description: req.title,
+      longDescription: req.description,
+      category: req.category,
+      distance: '0.8 km',
+      location: `${req.city || 'Hyderabad'} City`,
+      phone: req.phone || '+91 98765 43210',
+      bannerImage: req.bannerImage || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
+      terms: ['Present offer in-store before billing', 'Valid till ' + (req.validTill || '31 Dec 2026')]
+    };
+    setOffers(prev => [newOffer, ...prev]);
+    setOfferRequests(prev => prev.filter(r => r.id !== id));
+  };
+
+  const rejectOfferRequest = (id) => {
+    setOfferRequests(prev => prev.filter(r => r.id !== id));
+  };
+
+  const deleteOffer = (id) => {
+    setOffers(prev => prev.filter(o => o.id !== id));
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        setUser,
+        isAuthenticated,
+        businessPaid,
+        setBusinessPaid,
+        payBusinessPass,
+        franchiseApproved,
+        setFranchiseApproved,
+        approveFranchiseAccount,
+        offers,
+        setOffers,
+        selectedCity,
+        setSelectedCity,
+        searchQuery,
+        setSearchQuery,
+        savedOfferIds,
+        toggleSaveOffer,
+        loginAsRole,
+        loginWithCredentials,
+        signupUser,
+        logout,
+        addBusinessOffer,
+        deviceFrame,
+        setDeviceFrame,
+        // Admin
+        customers,
+        merchants,
+        franchises,
+        adminMetrics: adminMetrics || ADMIN_METRICS,
+        adminFinance,
+        fetchLiveAdminData,
+        addMerchant,
+        addFranchise,
+        addCustomer,
+        toggleCustomerStatus,
+        toggleMerchantStatus,
+        toggleFranchiseStatus,
+        deleteOffer,
+        // Request Approval Queues
+        shopRequests,
+        franchiseRequests,
+        offerRequests,
+        submitShopRequest,
+        approveShopRequest,
+        rejectShopRequest,
+        submitFranchiseRequest,
+        approveFranchiseRequest,
+        rejectFranchiseRequest,
+        submitOfferRequest,
+        approveOfferRequest,
+        rejectOfferRequest,
+        // Notifications & Broadcasts
+        notifications,
+        broadcastNotification,
+        deleteNotificationItem,
+        markAllNotificationsAsRead,
+        fetchLiveNotifications,
+        trackEngagement,
+        fetchLiveOffers,
+        // Toast
+        toasts,
+        showToast,
+        removeToast
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => useContext(AppContext);

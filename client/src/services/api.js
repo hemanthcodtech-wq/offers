@@ -1,0 +1,387 @@
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+export const api = {
+  // Authentication & OTP
+  sendOtp: async (email, fullName) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, fullName })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error sending OTP' };
+    }
+  },
+
+  verifyOtpAndSignup: async (signupData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/verify-otp-and-signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(signupData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error verifying OTP' };
+    }
+  },
+
+  login: async (email, password, role) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, role })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error during login' };
+    }
+  },
+
+  forgotPassword: async (email) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error during password reset request' };
+    }
+  },
+
+  resetPassword: async (email, otp, newPassword) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp, newPassword })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error resetting password' };
+    }
+  },
+
+  getCurrentUser: async (token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  getMe: async () => {
+    try {
+      const token = localStorage.getItem('offers_now_token');
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Offers
+  getOffers: async (category = 'All', search = '', franchiseEmail = '') => {
+    try {
+      const url = new URL(`${API_BASE_URL}/offers`);
+      if (category && category !== 'All') url.searchParams.append('category', category);
+      if (search) url.searchParams.append('search', search);
+      if (franchiseEmail) url.searchParams.append('franchiseEmail', franchiseEmail);
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      return data.data || [];
+    } catch (err) {
+      console.warn('API fetch failed, using local context data:', err.message);
+      return null;
+    }
+  },
+
+  getOfferById: async (id) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/offers/${id}`);
+      const data = await res.json();
+      return data.data || null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  postOffer: async (offerData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/offers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(offerData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Admin & Users
+  getAdminUsers: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/users`);
+      const data = await res.json();
+      return data.data || [];
+    } catch (err) {
+      return [];
+    }
+  },
+
+  updateUserStatus: async (id, status) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/users/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  updateMerchantStatus: async (id, status) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/merchants/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  updateFranchiseStatus: async (id, status) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/franchises/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  getAdminMetrics: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/metrics`);
+      const data = await res.json();
+      return data.data || null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  // Admin Finance & Payouts
+  getAdminFinance: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/finance`);
+      const data = await res.json();
+      return data.data || null;
+    } catch (err) {
+      return null;
+    }
+  },
+
+  releaseFranchisePayouts: async (payoutData = {}) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/finance/release-payouts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payoutData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Admin & Merchants
+  getMerchants: async (franchiseEmail = '') => {
+    try {
+      const url = new URL(`${API_BASE_URL}/admin/merchants`);
+      if (franchiseEmail) url.searchParams.append('franchiseEmail', franchiseEmail);
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      return data.data || [];
+    } catch (err) {
+      return null;
+    }
+  },
+
+  postMerchant: async (merchantData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/merchants`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(merchantData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Franchises
+  getFranchises: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/franchises`);
+      const data = await res.json();
+      return data.data || [];
+    } catch (err) {
+      return null;
+    }
+  },
+
+  postFranchise: async (franchiseData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/franchises`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(franchiseData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Razorpay Payments
+  getPaymentConfig: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/config`);
+      return await res.json();
+    } catch (err) {
+      return { keyId: 'rzp_test_placeholder', isLive: false };
+    }
+  },
+
+  createPaymentOrder: async (amount, planType, userEmail) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/create-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount, planType, userEmail })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Error creating order' };
+    }
+  },
+
+  verifyPayment: async (paymentPayload) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/verify-payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(paymentPayload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Error verifying payment' };
+    }
+  },
+
+  // Broadcast & In-App Notifications
+  getNotifications: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/notifications`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, data: [] };
+    }
+  },
+
+  sendNotification: async (notifData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/notifications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(notifData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Error sending notification' };
+    }
+  },
+
+  deleteNotification: async (id) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/notifications/${id}`, {
+        method: 'DELETE'
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Track customer engagement dynamically (view, call, map, qr_claim)
+  trackEngagement: async (offerId, type) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/offers/${offerId}/track`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // Admin Verification Queues (Franchises, Shops, Deals)
+  getAdminRequests: async (type) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/requests/${type}`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, data: [] };
+    }
+  },
+
+  submitAdminRequest: async (type, payload) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, payload })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  actionAdminRequest: async (requestId, action) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/requests/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, action })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  }
+};
+
+export default api;
