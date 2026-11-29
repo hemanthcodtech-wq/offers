@@ -140,6 +140,20 @@ export async function initDb() {
       );
     `;
 
+    // 7. Transactions / Payouts Table
+    await sql`
+      CREATE TABLE IF NOT EXISTS transactions (
+        id VARCHAR(64) PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        type VARCHAR(64) NOT NULL, -- 'Merchant Subscription' | 'User Pass' | 'Franchise Payout' | 'Franchise Fee'
+        amount NUMERIC(12, 2) NOT NULL,
+        status VARCHAR(32) DEFAULT 'Completed', -- 'Completed' | 'Pending' | 'Disbursed'
+        recipient VARCHAR(255),
+        details JSONB DEFAULT '{}'::jsonb,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+
     console.log('✅ Neon Postgres Database tables verified & initialized successfully!');
   } catch (err) {
     console.error('❌ Error initializing Neon database tables:', err.message);

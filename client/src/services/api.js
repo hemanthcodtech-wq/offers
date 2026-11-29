@@ -1,4 +1,12 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const PROD_BACKEND_URL = 'https://offers-e2by.vercel.app/api';
+const LOCAL_BACKEND_URL = 'http://localhost:5000/api';
+
+// Automatically choose production backend URL when running on Vercel or in production
+const API_BASE_URL = 
+  import.meta.env.VITE_API_URL || 
+  (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'
+    ? PROD_BACKEND_URL
+    : LOCAL_BACKEND_URL);
 
 export const api = {
   // Authentication & OTP
