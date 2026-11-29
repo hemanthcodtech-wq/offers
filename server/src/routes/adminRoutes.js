@@ -374,7 +374,7 @@ router.get('/merchants', async (req, res) => {
 });
 
 router.post('/merchants', async (req, res) => {
-  const { businessName, owner, phone, email, city, category, plan, addedByFranchise, zone } = req.body;
+  const { businessName, owner, phone, email, city, category, plan, addedByFranchise, zone, lat, lng } = req.body;
   const newMerchant = {
     id: `mch-${Date.now()}`,
     businessName,
@@ -388,14 +388,25 @@ router.post('/merchants', async (req, res) => {
     totalViews: '0',
     callsReceived: 0,
     addedByFranchise: addedByFranchise || null,
-    zone: zone || null
+    zone: zone || null,
+    lat: Number(lat) || 17.4400,
+    lng: Number(lng) || 78.4500
   };
 
   if (isDbConnected()) {
-    await sql`
-      INSERT INTO merchants (id, business_name, owner, phone, email, city, category, plan, status, added_by_franchise, zone)
-      VALUES (${newMerchant.id}, ${newMerchant.businessName}, ${newMerchant.owner}, ${newMerchant.phone}, ${newMerchant.email}, ${newMerchant.city}, ${newMerchant.category}, ${newMerchant.plan}, 'Verified', ${newMerchant.addedByFranchise}, ${newMerchant.zone})
-    `;
+    try {
+      await sql`
+        INSERT INTO merchants (id, business_name, owner, phone, email, city, category, plan, status, added_by_franchise, zone, lat, lng)
+        VALUES (${newMerchant.id}, ${newMerchant.businessName}, ${newMerchant.owner}, ${newMerchant.phone}, ${newMerchant.email}, ${newMerchant.city}, ${newMerchant.category}, ${newMerchant.plan}, 'Verified', ${newMerchant.addedByFranchise}, ${newMerchant.zone}, ${newMerchant.lat}, ${newMerchant.lng})
+      `;
+    } catch (insertErr) {
+      console.warn('Merchant DB insert fallback:', insertErr.message);
+      // In case lat/lng column was not added yet
+      await sql`
+        INSERT INTO merchants (id, business_name, owner, phone, email, city, category, plan, status, added_by_franchise, zone)
+        VALUES (${newMerchant.id}, ${newMerchant.businessName}, ${newMerchant.owner}, ${newMerchant.phone}, ${newMerchant.email}, ${newMerchant.city}, ${newMerchant.category}, ${newMerchant.plan}, 'Verified', ${newMerchant.addedByFranchise}, ${newMerchant.zone})
+      `;
+    }
   }
   fallbackMerchants.unshift(newMerchant);
   res.status(201).json({ success: true, message: 'Shop onboarded successfully!', data: newMerchant });

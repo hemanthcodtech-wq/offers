@@ -33,9 +33,21 @@ export async function initDb() {
         category VARCHAR(128) DEFAULT 'General',
         plan VARCHAR(128) DEFAULT '₹499/mo Merchant Pass',
         status VARCHAR(32) DEFAULT 'Verified',
+        added_by_franchise VARCHAR(255),
+        zone VARCHAR(255),
+        lat DOUBLE PRECISION DEFAULT 17.4400,
+        lng DOUBLE PRECISION DEFAULT 78.4500,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `;
+
+    // Ensure lat, lng columns exist if table was already created
+    try {
+      await sql`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION DEFAULT 17.4400`;
+      await sql`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS lng DOUBLE PRECISION DEFAULT 78.4500`;
+      await sql`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS added_by_franchise VARCHAR(255)`;
+      await sql`ALTER TABLE merchants ADD COLUMN IF NOT EXISTS zone VARCHAR(255)`;
+    } catch (colErr) {}
 
     // 3. Offers Table
     await sql`
