@@ -60,6 +60,12 @@ export default function SideDrawer({ isOpen, onClose }) {
     { label: 'VIP Ad-Free Pass', path: '/subscribe', icon: Crown, badge: '₹9/mo' },
     { label: 'Notifications', path: '/profile/notifications', icon: Bell, badge: 'Alerts' },
     { label: 'Change Area', path: '/profile/change-area', icon: MapPin },
+    {
+      label: user?.role === 'Business' ? 'Business Panel' : 'Switch to Business Man',
+      path: user?.role === 'Business' ? '/business' : '/switch-to-business',
+      icon: Store,
+      badge: user?.role === 'Business' ? 'Merchant' : 'Upgrade'
+    },
     { label: 'My Profile', path: '/profile', icon: User }
   ];
 
@@ -80,7 +86,8 @@ export default function SideDrawer({ isOpen, onClose }) {
     { label: 'Post Monthly Deal', path: '/business/post-offer', icon: PlusCircle, badge: 'Live Edit' },
     { label: 'Lead & Traffic Analytics', path: '/business/analytics', icon: BarChart3, badge: '482 Calls' },
     { label: 'My Active Deals', path: '/business/my-offers', icon: Gift },
-    { label: 'Store Profile & Settings', path: '/business/profile', icon: User }
+    { label: 'Store Profile & Settings', path: '/business/profile', icon: User },
+    { label: 'Switch to User App', path: '/home', icon: Home, badge: 'User Mode' }
   ];
 
   const franchiseLinks = [

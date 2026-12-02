@@ -55,6 +55,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import ChangeAreaPage from './pages/ChangeAreaPage';
 import HelpSupportPage from './pages/HelpSupportPage';
 import AboutUsPage from './pages/AboutUsPage';
+import BecomeBusinessPage from './pages/BecomeBusinessPage';
 
 function ProtectedRoute({ children, allowedRoles, requireBusinessPaid = false, requireFranchiseApproved = false }) {
   const { isAuthenticated, user, businessPaid, franchiseApproved, showToast } = useApp();
@@ -101,7 +102,7 @@ function AppLayout() {
   const isAdminSection = location.pathname.startsWith('/admin');
   const isFranchiseSection = location.pathname.startsWith('/franchise');
   const isBusinessSection = location.pathname.startsWith('/business');
-  const isConsumerSection = ['/home', '/offers', '/map', '/profile'].includes(location.pathname) || location.pathname.startsWith('/offers/');
+  const isConsumerSection = ['/home', '/offers', '/map', '/profile', '/switch-to-business'].includes(location.pathname) || location.pathname.startsWith('/offers/') || location.pathname.startsWith('/profile/');
   
   const isSplashRoute = location.pathname === '/';
   const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
@@ -137,6 +138,7 @@ function AppLayout() {
             <Route path="/offers" element={<ProtectedRoute><OffersPage /></ProtectedRoute>} />
             <Route path="/offers/:id" element={<ProtectedRoute><OfferDetailsPage /></ProtectedRoute>} />
             <Route path="/map" element={<ProtectedRoute><MapPage /></ProtectedRoute>} />
+            <Route path="/switch-to-business" element={<ProtectedRoute><BecomeBusinessPage /></ProtectedRoute>} />
             <Route path="/subscribe" element={<ProtectedRoute><SubscribePage /></ProtectedRoute>} />
 
             {/* Admin Command Center */}
@@ -173,6 +175,7 @@ function AppLayout() {
             <Route path="/profile/change-area" element={<ProtectedRoute><ChangeAreaPage /></ProtectedRoute>} />
             <Route path="/profile/help" element={<ProtectedRoute><HelpSupportPage /></ProtectedRoute>} />
             <Route path="/profile/about" element={<ProtectedRoute><AboutUsPage /></ProtectedRoute>} />
+            <Route path="/profile/become-business" element={<ProtectedRoute><BecomeBusinessPage /></ProtectedRoute>} />
 
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>

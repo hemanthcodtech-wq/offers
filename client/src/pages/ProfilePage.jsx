@@ -41,7 +41,13 @@ export default function ProfilePage() {
     {
       title: 'Business & Partner Portals',
       items: [
-        { icon: Store, label: 'Merchant Business Panel', count: user?.role === 'Business' ? 'Store Dashboard' : 'Post Offer @ ₹499', path: '/business', color: '#22c55e' },
+        {
+          icon: Store,
+          label: user?.role === 'Business' || user?.role === 'Admin' ? 'Merchant Business Panel' : 'Switch to Business Man',
+          count: user?.role === 'Business' || user?.role === 'Admin' ? 'Store Dashboard' : 'Post Offer @ ₹499',
+          path: user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business',
+          color: '#22c55e'
+        },
         { icon: Briefcase, label: 'Franchise Partner Hub', count: user?.role === 'Area Franchise' ? 'Area Dashboard' : 'Manage Area Zone', path: '/franchise', color: '#ffd700' }
       ]
     },

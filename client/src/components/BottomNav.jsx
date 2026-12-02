@@ -1,12 +1,17 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, Gift, MapPin, User } from 'lucide-react';
+import { Home, Gift, MapPin, Store, User } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
 export default function BottomNav() {
+  const { user } = useApp();
+  const isBizOrAdmin = user?.role === 'Business' || user?.role === 'Admin';
+
   const navItems = [
     { name: 'Home', path: '/home', icon: Home },
     { name: 'Offers', path: '/offers', icon: Gift },
     { name: 'Map', path: '/map', icon: MapPin },
+    { name: 'Business', path: isBizOrAdmin ? '/business' : '/switch-to-business', icon: Store },
     { name: 'Profile', path: '/profile', icon: User },
   ];
 

@@ -44,6 +44,7 @@ export default function BusinessPostOfferPage() {
     'https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=800&q=80'
   ]);
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -70,18 +71,31 @@ export default function BusinessPostOfferPage() {
 
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      if (photos.length >= 5) {
-        showToast('Maximum 5 photos allowed', 'warning');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotos(prev => [...prev, reader.result]);
-        showToast('Local photo uploaded successfully!', 'success');
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (photos.length >= 5) {
+      showToast('Maximum 5 photos allowed', 'warning');
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      setIsUploadingImage(true);
+      try {
+        const res = await api.uploadImage(reader.result, 'offers-now/deals');
+        if (res && res.success && res.url) {
+          setPhotos(prev => [...prev, res.url]);
+          showToast('Image uploaded to Cloudinary! ☁️', 'success');
+        } else {
+          showToast(res?.message || 'Cloudinary upload failed. Check server/.env keys.', 'error', 4500);
+        }
+      } catch (err) {
+        showToast('Upload error: ' + err.message, 'error');
+      } finally {
+        setIsUploadingImage(false);
+        e.target.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleAddCustomPhoto = (e) => {
@@ -493,6 +507,7 @@ export default function BusinessPostOfferPage() {
                   />
                   <button
                     type="button"
+                    disabled={isUploadingImage}
                     onClick={() => fileInputRef.current?.click()}
                     style={{
                       background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.2) 0%, rgba(212, 175, 55, 0.1) 100%)',
@@ -502,14 +517,15 @@ export default function BusinessPostOfferPage() {
                       fontWeight: '800',
                       borderRadius: '12px',
                       padding: '5px 10px',
-                      cursor: 'pointer',
+                      cursor: isUploadingImage ? 'not-allowed' : 'pointer',
+                      opacity: isUploadingImage ? 0.65 : 1,
                       display: 'flex',
                       alignItems: 'center',
                       gap: '4px'
                     }}
                   >
                     <Upload size={12} />
-                    <span>Upload File</span>
+                    <span>{isUploadingImage ? 'Uploading...' : 'Upload File'}</span>
                   </button>
 
                   <button

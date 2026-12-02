@@ -539,6 +539,49 @@ export const AppProvider = ({ children }) => {
     localStorage.removeItem('offers_now_token');
   };
 
+  const switchToBusinessRole = async (businessData) => {
+    const payload = {
+      email: businessData?.email || user?.email,
+      ownerName: businessData?.ownerName || user?.name,
+      phone: businessData?.phone || user?.phone,
+      city: businessData?.city || selectedCity,
+      businessName: businessData?.businessName,
+      category: businessData?.category || 'Mobiles',
+      address: businessData?.address || '',
+      lat: businessData?.lat || 17.44,
+      lng: businessData?.lng || 78.45
+    };
+
+    const res = await api.switchToBusiness(payload);
+    const serverUser = res?.user;
+    const isPaid = Boolean(serverUser?.plan?.includes('499'));
+
+    const updatedUser = {
+      ...user,
+      ...(serverUser || {}),
+      name: payload.ownerName,
+      email: payload.email,
+      phone: payload.phone,
+      location: payload.city,
+      businessName: payload.businessName,
+      role: 'Business',
+      plan: serverUser?.plan || 'Unpaid Merchant',
+      planDesc: isPaid ? 'Store Boost Active' : 'Payment Pending',
+      status: serverUser?.status || 'Pending Approval',
+      isPaidMerchant: isPaid
+    };
+
+    setUser(updatedUser);
+    setBusinessPaid(isPaid);
+    localStorage.setItem('offers_now_business_paid', isPaid ? 'true' : 'false');
+    localStorage.setItem('offers_now_user', JSON.stringify(updatedUser));
+    if (res?.token) {
+      localStorage.setItem('offers_now_token', res.token);
+    }
+    fetchLiveAdminData();
+    return { success: true, user: updatedUser };
+  };
+
   const addBusinessOffer = (newOffer) => {
     setOffers((prev) => {
       const updated = [newOffer, ...prev];
@@ -783,6 +826,7 @@ export const AppProvider = ({ children }) => {
         loginWithCredentials,
         signupUser,
         logout,
+        switchToBusinessRole,
         addBusinessOffer,
         deviceFrame,
         setDeviceFrame,

@@ -227,13 +227,20 @@ export default function DesktopNavbar() {
             <Compass size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
             Radar Map
           </NavLink>
+          <NavLink
+            to={user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business'}
+            className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Store size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
+            {user?.role === 'Business' || user?.role === 'Admin' ? 'Business' : 'Switch to Business'}
+          </NavLink>
         </div>
 
         {/* 5. Portal Badges */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
-            onClick={() => navigate('/business')}
-            className={`desktop-portal-badge ${isBusiness ? 'active-badge' : ''}`}
+            onClick={() => navigate(user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business')}
+            className={`desktop-portal-badge ${isBusiness || location.pathname === '/switch-to-business' ? 'active-badge' : ''}`}
             title="Merchant Portal"
           >
             <Store size={13} />

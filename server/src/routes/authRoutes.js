@@ -522,4 +522,138 @@ router.get('/me', async (req, res) => {
   }
 });
 
+/**
+ * 7. POST /api/auth/switch-to-business
+ * Upgrades an existing customer account to Business / Merchant role
+ */
+router.post('/switch-to-business', async (req, res) => {
+  try {
+    const { email, businessName, ownerName, phone, category, city, address, lat, lng } = req.body;
+    if (!email || !businessName) {
+      return res.status(400).json({ success: false, message: 'Email and Business Name are required.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    let updatedUser = null;
+
+    if (isDbConnected()) {
+      try {
+        const existingUsers = await sql`SELECT * FROM users WHERE LOWER(email) = ${cleanEmail}`;
+        if (existingUsers && existingUsers.length > 0) {
+          const u = existingUsers[0];
+          const nextPlan = u.plan && u.plan.includes('499') ? u.plan : 'Unpaid Merchant';
+          const nextStatus = u.plan && u.plan.includes('499') ? 'Active' : 'Pending Approval';
+
+          await sql`
+            UPDATE users
+            SET role = 'Business',
+                name = ${ownerName?.trim() || u.name},
+                phone = ${phone?.trim() || u.phone},
+                city = ${city || u.city || 'Hyderabad'},
+                plan = ${nextPlan},
+                status = ${nextStatus}
+            WHERE LOWER(email) = ${cleanEmail}
+          `;
+
+          updatedUser = {
+            id: u.id,
+            name: ownerName?.trim() || u.name,
+            email: u.email,
+            phone: phone?.trim() || u.phone,
+            role: 'Business',
+            city: city || u.city || 'Hyderabad',
+            plan: nextPlan,
+            status: nextStatus
+          };
+        }
+
+        // Upsert into merchants table so it appears cleanly in Admin Merchants
+        const existingMerchants = await sql`SELECT id FROM merchants WHERE LOWER(email) = ${cleanEmail}`;
+        if (existingMerchants && existingMerchants.length > 0) {
+          await sql`
+            UPDATE merchants
+            SET business_name = ${businessName.trim()},
+                owner = ${ownerName?.trim() || updatedUser?.name || 'Business Owner'},
+                phone = ${phone?.trim() || updatedUser?.phone || ''},
+                city = ${city || 'Hyderabad'},
+                category = ${category || 'General'},
+                lat = ${Number(lat) || 17.44},
+                lng = ${Number(lng) || 78.45}
+            WHERE LOWER(email) = ${cleanEmail}
+          `;
+        } else {
+          const merchantId = `mch-${Date.now()}`;
+          await sql`
+            INSERT INTO merchants (id, business_name, owner, phone, email, city, category, plan, status, zone, lat, lng)
+            VALUES (
+              ${merchantId},
+              ${businessName.trim()},
+              ${ownerName?.trim() || updatedUser?.name || 'Business Owner'},
+              ${phone?.trim() || updatedUser?.phone || ''},
+              ${cleanEmail},
+              ${city || 'Hyderabad'},
+              ${category || 'General'},
+              'Unpaid Merchant',
+              'Pending Approval',
+              ${address?.trim() || city || 'Hyderabad'},
+              ${Number(lat) || 17.44},
+              ${Number(lng) || 78.45}
+            )
+          `;
+        }
+      } catch (dbErr) {
+        console.warn('Neon switch-to-business note:', dbErr.message);
+      }
+    }
+
+    // Also update inMemoryUsers fallback
+    const memIdx = inMemoryUsers.findIndex(u => u.email.toLowerCase() === cleanEmail);
+    if (memIdx !== -1) {
+      inMemoryUsers[memIdx] = {
+        ...inMemoryUsers[memIdx],
+        role: 'Business',
+        name: ownerName?.trim() || inMemoryUsers[memIdx].name,
+        phone: phone?.trim() || inMemoryUsers[memIdx].phone,
+        city: city || inMemoryUsers[memIdx].city,
+        plan: inMemoryUsers[memIdx].plan?.includes('499') ? inMemoryUsers[memIdx].plan : 'Unpaid Merchant',
+        status: inMemoryUsers[memIdx].plan?.includes('499') ? 'Active' : 'Pending Approval'
+      };
+      if (!updatedUser) updatedUser = inMemoryUsers[memIdx];
+    }
+
+    if (!updatedUser) {
+      updatedUser = {
+        id: `usr-${Date.now()}`,
+        name: ownerName?.trim() || cleanEmail.split('@')[0],
+        email: cleanEmail,
+        phone: phone?.trim() || '+91 98765 00000',
+        role: 'Business',
+        city: city || 'Hyderabad',
+        plan: 'Unpaid Merchant',
+        status: 'Pending Approval'
+      };
+    }
+
+    const token = jwt.sign(
+      { id: updatedUser.id, email: updatedUser.email, role: 'Business', name: updatedUser.name },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.json({
+      success: true,
+      message: `Switched to Business account for ${businessName.trim()}!`,
+      token,
+      user: {
+        ...updatedUser,
+        businessName: businessName.trim(),
+        isPaidMerchant: Boolean(updatedUser.plan?.includes('499'))
+      }
+    });
+  } catch (err) {
+    console.error('Error in switch-to-business:', err);
+    res.status(500).json({ success: false, message: 'Failed to switch to business: ' + err.message });
+  }
+});
+
 export default router;

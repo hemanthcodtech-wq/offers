@@ -75,6 +75,19 @@ export const api = {
     }
   },
 
+  switchToBusiness: async (businessData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/switch-to-business`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(businessData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Network error switching to Business' };
+    }
+  },
+
   getCurrentUser: async (token) => {
     try {
       const res = await fetch(`${API_BASE_URL}/auth/me`, {
@@ -388,6 +401,20 @@ export const api = {
       return await res.json();
     } catch (err) {
       return { success: false, message: err.message };
+    }
+  },
+
+  // Cloudinary Image Upload
+  uploadImage: async (imageData, folder = 'offers-now') => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/upload/image`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: imageData, folder })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Image upload failed' };
     }
   }
 };
