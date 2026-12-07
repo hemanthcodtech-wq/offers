@@ -72,7 +72,7 @@ export function createGeoJSONCircle(centerLngLat, radiusInMeters, points = 64) {
  * Search places using Mapbox Geocoding API
  */
 export async function searchPlacesMapbox(query) {
-  if (!query || !query.trim()) return [];
+  if (!MAPBOX_TOKEN || !query || !query.trim()) return [];
   try {
     const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
       query.trim()
@@ -90,6 +90,7 @@ export async function searchPlacesMapbox(query) {
  * Reverse geocode [lat, lng] to a readable place name via Mapbox
  */
 export async function reverseGeocodeMapbox(lat, lng) {
+  if (!MAPBOX_TOKEN) return '';
   try {
     const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_TOKEN}&limit=1`;
     const res = await fetch(url);
