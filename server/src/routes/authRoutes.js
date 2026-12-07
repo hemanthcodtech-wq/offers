@@ -523,7 +523,64 @@ router.get('/me', async (req, res) => {
 });
 
 /**
- * 7. POST /api/auth/switch-to-business
+ * 7. GET /api/auth/check-business?email=...
+ * Checks if a business/merchant account already exists for this email
+ */
+router.get('/check-business', async (req, res) => {
+  try {
+    const email = (req.query.email || '').toString().trim().toLowerCase();
+    if (!email) {
+      return res.json({ success: true, exists: false });
+    }
+
+    let merchant = null;
+    let userRow = null;
+
+    if (isDbConnected()) {
+      try {
+        const mRows = await sql`SELECT * FROM merchants WHERE LOWER(email) = ${email} LIMIT 1`;
+        if (mRows && mRows.length > 0) merchant = mRows[0];
+
+        const uRows = await sql`SELECT id, name, email, phone, role, city, plan, status FROM users WHERE LOWER(email) = ${email} LIMIT 1`;
+        if (uRows && uRows.length > 0) userRow = uRows[0];
+      } catch (e) {}
+    }
+
+    const exists = Boolean(merchant || (userRow && userRow.role === 'Business'));
+    if (!exists) {
+      return res.json({ success: true, exists: false });
+    }
+
+    const token = jwt.sign(
+      { id: userRow?.id || merchant?.id, email, role: 'Business', name: userRow?.name || merchant?.owner || 'Merchant' },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    return res.json({
+      success: true,
+      exists: true,
+      token,
+      user: {
+        id: userRow?.id || merchant?.id,
+        name: userRow?.name || merchant?.owner,
+        email,
+        phone: userRow?.phone || merchant?.phone,
+        role: 'Business',
+        city: userRow?.city || merchant?.city || 'Hyderabad',
+        plan: userRow?.plan || merchant?.plan || 'Unpaid Merchant',
+        status: userRow?.status || merchant?.status || 'Pending Approval',
+        businessName: merchant?.business_name || userRow?.name,
+        isPaidMerchant: Boolean((userRow?.plan || merchant?.plan || '').includes('499'))
+      }
+    });
+  } catch (err) {
+    res.json({ success: false, exists: false, message: err.message });
+  }
+});
+
+/**
+ * 8. POST /api/auth/switch-to-business
  * Upgrades an existing customer account to Business / Merchant role
  */
 router.post('/switch-to-business', async (req, res) => {

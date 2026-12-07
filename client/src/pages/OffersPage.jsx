@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import OfferCard from '../components/OfferCard';
 import { useApp } from '../context/AppContext';
+import { calculateDistanceKm, formatDistance } from '../utils/mapbox';
 import {
   Search,
   SlidersHorizontal,
@@ -19,14 +20,24 @@ import {
   X
 } from 'lucide-react';
 
+const CITY_CENTERS = {
+  Hyderabad: { lat: 17.4375, lng: 78.4482 },
+  Bengaluru: { lat: 12.9716, lng: 77.5946 },
+  Mumbai: { lat: 19.0760, lng: 72.8777 },
+  'Delhi NCR': { lat: 28.6139, lng: 77.2090 },
+  Chennai: { lat: 13.0827, lng: 80.2707 }
+};
+
 export default function OffersPage() {
   const navigate = useNavigate();
-  const { offers, selectedCity, showToast } = useApp();
+  const { offers, selectedCity, userCoords, detectUserLocation, showToast } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [query, setQuery] = useState('');
-  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'discount' | 'distance' | 'expiring'
+  const [sortBy, setSortBy] = useState('distance'); // 'distance' | 'discount' | 'popular'
   const [filterDiscount, setFilterDiscount] = useState('all'); // 'all' | '40plus' | '50plus'
+
+  const effectiveCoords = userCoords || CITY_CENTERS[selectedCity] || { lat: 17.4375, lng: 78.4482 };
 
   const categories = [
     { label: 'All Deals', value: 'All', icon: Sparkles },
@@ -36,7 +47,7 @@ export default function OffersPage() {
     { label: 'Dining & Cafes', value: 'Dining', icon: Flame }
   ];
 
-  // Filter and sort offers
+  // Filter, compute real distance, and sort offers
   const filtered = offers
     .filter((offer) => {
       const matchesCategory =
@@ -58,12 +69,21 @@ export default function OffersPage() {
 
       return matchesCategory && matchesQuery && matchesDiscount;
     })
+    .map((offer) => {
+      if (!offer.lat || !offer.lng) return offer;
+      const km = calculateDistanceKm(effectiveCoords.lat, effectiveCoords.lng, Number(offer.lat), Number(offer.lng));
+      return {
+        ...offer,
+        _distanceKm: km ?? 9999,
+        distance: formatDistance(km, offer.distance || '1.0 km')
+      };
+    })
     .sort((a, b) => {
       if (sortBy === 'discount') {
         return (parseInt(b.discount) || 0) - (parseInt(a.discount) || 0);
       }
       if (sortBy === 'distance') {
-        return parseFloat(a.distance) - parseFloat(b.distance);
+        return (a._distanceKm ?? 9999) - (b._distanceKm ?? 9999);
       }
       return 0; // default popular
     });
@@ -136,6 +156,26 @@ export default function OffersPage() {
                 }}
               >
                 🔥 50%+ OFF Only
+              </button>
+
+              <button
+                onClick={() => detectUserLocation && detectUserLocation(true)}
+                style={{
+                  background: 'rgba(34, 197, 94, 0.14)',
+                  color: '#22c55e',
+                  border: '1.5px solid #22c55e',
+                  borderRadius: '20px',
+                  padding: '6px 14px',
+                  fontSize: '12px',
+                  fontWeight: '800',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <MapPin size={13} />
+                {userCoords ? 'GPS Active' : 'Detect GPS'}
               </button>
 
               <button

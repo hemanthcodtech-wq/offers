@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
+import api from '../services/api';
 import {
   Briefcase,
   Search,
@@ -16,14 +17,75 @@ import {
   Sparkles,
   CreditCard,
   FileText,
-  Landmark
+  Landmark,
+  Edit2
 } from 'lucide-react';
 
 export default function AdminFranchisesPage() {
-  const { franchises, toggleFranchiseStatus, addFranchise, showToast } = useApp();
+  const { franchises, toggleFranchiseStatus, addFranchise, fetchLiveAdminData, showToast } = useApp();
   const [query, setQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedFranchiseForKyc, setSelectedFranchiseForKyc] = useState(null);
+  const [selectedFranchiseDetails, setSelectedFranchiseDetails] = useState(null);
+  const [isEditingKyc, setIsEditingKyc] = useState(false);
+  const [isSavingKyc, setIsSavingKyc] = useState(false);
+  const [editForm, setEditForm] = useState({
+    operatorName: '',
+    zone: '',
+    city: '',
+    phone: '',
+    aadhaar: '',
+    pan: '',
+    bankAccount: '',
+    ifsc: '',
+    bankName: ''
+  });
+
+  const openKycModal = (f) => {
+    setSelectedFranchiseForKyc(f);
+    setIsEditingKyc(false);
+    setEditForm({
+      operatorName: f.operatorName || '',
+      zone: f.zone || '',
+      city: f.city || 'Hyderabad',
+      phone: f.phone || '',
+      aadhaar: f.aadhaar || f.aadharNumber || '',
+      pan: f.pan || f.panNumber || '',
+      bankAccount: f.bankAccount || '',
+      ifsc: f.ifsc || f.ifscCode || '',
+      bankName: f.bankName || ''
+    });
+  };
+
+  const handleSaveKycEdit = async (e) => {
+    e.preventDefault();
+    if (!selectedFranchiseForKyc) return;
+    setIsSavingKyc(true);
+    try {
+      const res = await api.updateFranchise(selectedFranchiseForKyc.id, {
+        ...editForm,
+        email: selectedFranchiseForKyc.email
+      });
+      if (res && res.success) {
+        showToast('Franchise KYC & details updated!', 'success');
+        setSelectedFranchiseForKyc({
+          ...selectedFranchiseForKyc,
+          ...editForm,
+          aadharNumber: editForm.aadhaar,
+          panNumber: editForm.pan,
+          ifscCode: editForm.ifsc
+        });
+        setIsEditingKyc(false);
+        if (fetchLiveAdminData) fetchLiveAdminData();
+      } else {
+        showToast(res?.message || 'Failed to update franchise', 'error');
+      }
+    } catch (err) {
+      showToast('Update error: ' + err.message, 'error');
+    } finally {
+      setIsSavingKyc(false);
+    }
+  };
 
   // Add Franchise Form State
   const [zone, setZone] = useState('');
@@ -254,7 +316,7 @@ export default function AdminFranchisesPage() {
                     <strong style={{ color: '#22c55e' }}>{item.kycStatus || 'Verified'}</strong>
                   </div>
                   <button
-                    onClick={() => setSelectedFranchiseForKyc(item)}
+                    onClick={() => openKycModal(item)}
                     style={{
                       background: 'transparent',
                       border: 'none',
@@ -270,26 +332,36 @@ export default function AdminFranchisesPage() {
                 </div>
 
                 {/* Metrics */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '10px',
-                  margin: '10px 0',
-                  background: '#0d0d10',
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.05)'
-                }}>
+                <div
+                  onClick={() => setSelectedFranchiseDetails(item)}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '10px',
+                    margin: '10px 0',
+                    background: '#0d0d10',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(255, 215, 0, 0.18)',
+                    cursor: 'pointer'
+                  }}
+                >
                   <div>
                     <div style={{ fontSize: '10px', color: '#888' }}>Stores Onboarded</div>
                     <div style={{ fontSize: '15px', fontWeight: '900', color: '#fff', marginTop: '2px' }}>
                       {item.registeredStores} Stores
+                    </div>
+                    <div style={{ fontSize: '9.5px', color: '#ffd700', marginTop: '2px' }}>
+                      View details &gt;
                     </div>
                   </div>
                   <div>
                     <div style={{ fontSize: '10px', color: '#888' }}>Monthly Earnings</div>
                     <div style={{ fontSize: '15px', fontWeight: '900', color: '#ffd700', marginTop: '2px' }}>
                       {item.monthlyEarnings}
+                    </div>
+                    <div style={{ fontSize: '9.5px', color: '#22c55e', marginTop: '2px' }}>
+                      {item.settledAmount > 0 ? `Settled: ₹${item.settledAmount.toLocaleString()}` : '30% Direct Cut'}
                     </div>
                   </div>
                 </div>
@@ -306,22 +378,54 @@ export default function AdminFranchisesPage() {
                     Payout: <strong style={{ color: '#22c55e' }}>{item.payoutStatus}</strong>
                   </span>
 
-                  <button
-                    onClick={() => toggleFranchiseStatus(item.id)}
-                    className="spring-btn"
-                    style={{
-                      background: isActive ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
-                      color: isActive ? '#ef4444' : '#22c55e',
-                      border: isActive ? '1px solid #ef4444' : '1px solid #22c55e',
-                      borderRadius: '12px',
-                      padding: '5px 12px',
-                      fontSize: '11px',
-                      fontWeight: '800',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {isActive ? 'Suspend Franchise' : 'Reactivate Franchise'}
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {item.pendingPayout > 0 && (
+                      <button
+                        onClick={async () => {
+                          const res = await api.settleFranchisePayout(item.id, {
+                            amount: item.pendingPayout,
+                            email: item.email,
+                            operatorName: item.operatorName
+                          });
+                          if (res && res.success) {
+                            showToast(res.message, 'success');
+                            if (fetchLiveAdminData) fetchLiveAdminData();
+                          } else {
+                            showToast(res?.message || 'Failed to settle payout', 'error');
+                          }
+                        }}
+                        className="spring-btn"
+                        style={{
+                          background: 'linear-gradient(180deg, #ffde59 0%, #f4b400 100%)',
+                          color: '#000',
+                          border: 'none',
+                          borderRadius: '12px',
+                          padding: '5px 12px',
+                          fontSize: '11px',
+                          fontWeight: '900',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Settle ₹{item.pendingPayout.toLocaleString()}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => toggleFranchiseStatus(item.id)}
+                      className="spring-btn"
+                      style={{
+                        background: isActive ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.12)',
+                        color: isActive ? '#ef4444' : '#22c55e',
+                        border: isActive ? '1px solid #ef4444' : '1px solid #22c55e',
+                        borderRadius: '12px',
+                        padding: '5px 12px',
+                        fontSize: '11px',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {isActive ? 'Suspend Franchise' : 'Reactivate Franchise'}
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -330,6 +434,146 @@ export default function AdminFranchisesPage() {
       </div>
 
       {/* View KYC Details Modal */}
+      {/* Franchise Details & Onboarded Stores Modal */}
+      {selectedFranchiseDetails && (
+        <div
+          onClick={() => setSelectedFranchiseDetails(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 99999,
+            backgroundColor: 'rgba(0,0,0,0.85)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#151518',
+              border: '1.5px solid #ffd700',
+              borderRadius: '24px',
+              padding: '20px',
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              boxShadow: '0 0 35px rgba(255, 215, 0, 0.3)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <div>
+                <h3 style={{ fontSize: '17px', fontWeight: '950', color: '#fff' }}>
+                  {selectedFranchiseDetails.zone}
+                </h3>
+                <div style={{ fontSize: '11.5px', color: '#ffd700', fontWeight: '700' }}>
+                  {selectedFranchiseDetails.operatorName} • {selectedFranchiseDetails.email}
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedFranchiseDetails(null)}
+                style={{ background: 'transparent', border: 'none', color: '#aaa', cursor: 'pointer' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '8px',
+              marginBottom: '16px'
+            }}>
+              <div style={{ background: '#0d0d10', padding: '10px', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#888' }}>STORES</div>
+                <div style={{ fontSize: '16px', fontWeight: '900', color: '#fff' }}>
+                  {selectedFranchiseDetails.registeredStores}
+                </div>
+              </div>
+              <div style={{ background: '#0d0d10', padding: '10px', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#888' }}>EARNINGS</div>
+                <div style={{ fontSize: '15px', fontWeight: '900', color: '#ffd700' }}>
+                  {selectedFranchiseDetails.monthlyEarnings}
+                </div>
+              </div>
+              <div style={{ background: '#0d0d10', padding: '10px', borderRadius: '12px', textAlign: 'center' }}>
+                <div style={{ fontSize: '10px', color: '#888' }}>PENDING</div>
+                <div style={{ fontSize: '15px', fontWeight: '900', color: '#22c55e' }}>
+                  ₹{(selectedFranchiseDetails.pendingPayout || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ fontSize: '12px', fontWeight: '900', color: '#ffd700', marginBottom: '8px' }}>
+              Onboarded Shops ({selectedFranchiseDetails.onboardedStoresList?.length || 0})
+            </div>
+
+            {selectedFranchiseDetails.onboardedStoresList && selectedFranchiseDetails.onboardedStoresList.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {selectedFranchiseDetails.onboardedStoresList.map((st, i) => (
+                  <div
+                    key={st.id || i}
+                    style={{
+                      background: '#0d0d10',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: '12px',
+                      padding: '10px 12px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: '800', color: '#fff' }}>{st.businessName}</div>
+                      <div style={{ fontSize: '10.5px', color: '#888' }}>
+                        {st.owner} • {st.category} • {st.phone}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span style={{
+                        fontSize: '10px',
+                        fontWeight: '800',
+                        color: '#22c55e',
+                        background: 'rgba(34, 197, 94, 0.12)',
+                        padding: '2px 7px',
+                        borderRadius: '8px'
+                      }}>
+                        +₹150 Cut
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ padding: '18px', textAlign: 'center', background: '#0d0d10', borderRadius: '12px', fontSize: '12px', color: '#888' }}>
+                No shops onboarded by this franchise yet.
+              </div>
+            )}
+
+            <button
+              onClick={() => setSelectedFranchiseDetails(null)}
+              style={{
+                marginTop: '14px',
+                width: '100%',
+                background: '#ffd700',
+                color: '#000',
+                fontWeight: '900',
+                padding: '10px',
+                borderRadius: '14px',
+                border: 'none',
+                fontSize: '13px',
+                cursor: 'pointer'
+              }}
+            >
+              Close Details
+            </button>
+          </div>
+        </div>
+      )}
+
       {selectedFranchiseForKyc && (
         <div
           onClick={() => setSelectedFranchiseForKyc(null)}
@@ -361,16 +605,156 @@ export default function AdminFranchisesPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={22} color="#22c55e" />
-                <h3 style={{ fontSize: '17px', fontWeight: '900', color: '#fff' }}>Verified KYC Profile</h3>
+                <h3 style={{ fontSize: '17px', fontWeight: '900', color: '#fff' }}>
+                  {isEditingKyc ? 'Edit Franchise KYC' : 'Verified KYC Profile'}
+                </h3>
               </div>
-              <button
-                onClick={() => setSelectedFranchiseForKyc(null)}
-                style={{ background: 'transparent', border: 'none', color: '#aaa', cursor: 'pointer' }}
-              >
-                <X size={20} />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {!isEditingKyc && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingKyc(true)}
+                    style={{
+                      background: 'rgba(255, 215, 0, 0.14)',
+                      border: '1px solid #ffd700',
+                      color: '#ffd700',
+                      borderRadius: '10px',
+                      padding: '4px 10px',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <Edit2 size={12} />
+                    <span>Edit</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setSelectedFranchiseForKyc(null);
+                    setIsEditingKyc(false);
+                  }}
+                  style={{ background: 'transparent', border: 'none', color: '#aaa', cursor: 'pointer' }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
 
+            {isEditingKyc ? (
+              <form onSubmit={handleSaveKycEdit} style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '68vh', overflowY: 'auto' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Operator Name"
+                  value={editForm.operatorName}
+                  onChange={(e) => setEditForm({ ...editForm, operatorName: e.target.value })}
+                  required
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Zone"
+                    value={editForm.zone}
+                    onChange={(e) => setEditForm({ ...editForm, zone: e.target.value })}
+                  />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="City"
+                    value={editForm.city}
+                    onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
+                  />
+                </div>
+                <input
+                  type="tel"
+                  className="form-input"
+                  placeholder="Phone Number"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Aadhaar Number"
+                    value={editForm.aadhaar}
+                    onChange={(e) => setEditForm({ ...editForm, aadhaar: e.target.value })}
+                  />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="PAN Number"
+                    value={editForm.pan}
+                    onChange={(e) => setEditForm({ ...editForm, pan: e.target.value.toUpperCase() })}
+                  />
+                </div>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Bank Account Number"
+                  value={editForm.bankAccount}
+                  onChange={(e) => setEditForm({ ...editForm, bankAccount: e.target.value })}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="IFSC Code"
+                    value={editForm.ifsc}
+                    onChange={(e) => setEditForm({ ...editForm, ifsc: e.target.value.toUpperCase() })}
+                  />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Bank Name"
+                    value={editForm.bankName}
+                    onChange={(e) => setEditForm({ ...editForm, bankName: e.target.value })}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingKyc(false)}
+                    style={{
+                      flex: 1,
+                      background: '#1a1a20',
+                      color: '#fff',
+                      fontWeight: '800',
+                      padding: '10px',
+                      borderRadius: '14px',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      fontSize: '12.5px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingKyc}
+                    style={{
+                      flex: 2,
+                      background: '#ffd700',
+                      color: '#000',
+                      fontWeight: '900',
+                      padding: '10px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      fontSize: '13px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {isSavingKyc ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ background: '#0d0d10', padding: '12px', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
                 <div style={{ fontSize: '11px', color: '#888' }}>Franchise Operator</div>
@@ -387,7 +771,7 @@ export default function AdminFranchisesPage() {
                   <CreditCard size={14} /> Aadhaar Card
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: '800', color: '#fff', marginTop: '4px', letterSpacing: '1px' }}>
-                  {selectedFranchiseForKyc.aadharNumber || 'XXXX-XXXX-8921 (UIDAI Verified)'}
+                  {selectedFranchiseForKyc.aadhaar || selectedFranchiseForKyc.aadharNumber || 'Not Provided'}
                 </div>
               </div>
 
@@ -396,7 +780,7 @@ export default function AdminFranchisesPage() {
                   <FileText size={14} /> PAN Card
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: '800', color: '#fff', marginTop: '4px', letterSpacing: '1px' }}>
-                  {selectedFranchiseForKyc.panNumber || 'ABCDE1234F (IT Department Cleared)'}
+                  {selectedFranchiseForKyc.pan || selectedFranchiseForKyc.panNumber || 'Not Provided'}
                 </div>
               </div>
 
@@ -405,10 +789,10 @@ export default function AdminFranchisesPage() {
                   <Landmark size={14} /> Bank Payout Account
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: '800', color: '#fff', marginTop: '4px' }}>
-                  A/C: {selectedFranchiseForKyc.bankAccount || '91827364501928'}
+                  A/C: {selectedFranchiseForKyc.bankAccount || 'Not Provided'}
                 </div>
                 <div style={{ fontSize: '11px', color: '#aaa', marginTop: '2px' }}>
-                  IFSC: <strong style={{ color: '#fff' }}>{selectedFranchiseForKyc.ifscCode || 'HDFC0001824'}</strong> • {selectedFranchiseForKyc.bankName || 'HDFC Bank Ltd.'}
+                  IFSC: <strong style={{ color: '#fff' }}>{selectedFranchiseForKyc.ifsc || selectedFranchiseForKyc.ifscCode || 'N/A'}</strong> • {selectedFranchiseForKyc.bankName || 'Bank'}
                 </div>
               </div>
 
@@ -430,6 +814,7 @@ export default function AdminFranchisesPage() {
                 Close KYC Viewer
               </button>
             </div>
+            )}
           </div>
         </div>
       )}

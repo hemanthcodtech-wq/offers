@@ -3,22 +3,44 @@ import { useNavigate } from 'react-router-dom';
 import { Search, MapPin, Sparkles, ArrowRight, ShieldCheck, Zap, SlidersHorizontal } from 'lucide-react';
 import Header from '../components/Header';
 import OfferCard from '../components/OfferCard';
+import HomeRadarMap from '../components/HomeRadarMap';
 import { useApp } from '../context/AppContext';
+import { calculateDistanceKm, formatDistance } from '../utils/mapbox';
+
+const CITY_CENTERS = {
+  Hyderabad: { lat: 17.4375, lng: 78.4482 },
+  Bengaluru: { lat: 12.9716, lng: 77.5946 },
+  Mumbai: { lat: 19.0760, lng: 72.8777 },
+  'Delhi NCR': { lat: 28.6139, lng: 77.2090 },
+  Chennai: { lat: 13.0827, lng: 80.2707 }
+};
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { user, offers, selectedCity, searchQuery, setSearchQuery } = useApp();
+  const { user, offers, selectedCity, userCoords, searchQuery, setSearchQuery, showToast } = useApp();
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const categories = ['All', 'Mobiles', 'Fashion', 'Grocery', 'Dining'];
+  const effectiveCoords = userCoords || CITY_CENTERS[selectedCity] || { lat: 17.4375, lng: 78.4482 };
 
-  const filteredOffers = offers.filter(o => {
-    const matchesCategory = selectedCategory === 'All' || o.category?.toLowerCase() === selectedCategory.toLowerCase();
-    const matchesSearch = (o.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (o.category || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (o.description || '').toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const filteredOffers = offers
+    .filter(o => {
+      const matchesCategory = selectedCategory === 'All' || o.category?.toLowerCase() === selectedCategory.toLowerCase();
+      const matchesSearch = (o.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            (o.category || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                            (o.description || '').toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    })
+    .map(o => {
+      if (!o.lat || !o.lng) return o;
+      const km = calculateDistanceKm(effectiveCoords.lat, effectiveCoords.lng, Number(o.lat), Number(o.lng));
+      return {
+        ...o,
+        _distanceKm: km ?? 9999,
+        distance: formatDistance(km, o.distance || '1.0 km')
+      };
+    })
+    .sort((a, b) => (a._distanceKm ?? 9999) - (b._distanceKm ?? 9999));
 
   return (
     <div style={{ paddingBottom: '90px' }}>
@@ -98,116 +120,11 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div
-              onClick={() => navigate('/map')}
-              className="spring-card"
-              style={{
-                position: 'relative',
-                height: '200px',
-                borderRadius: '22px',
-                overflow: 'hidden',
-                border: '2px solid rgba(255, 215, 0, 0.45)',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.7)',
-                cursor: 'pointer',
-                background: '#121620'
-              }}
-            >
-              {/* Map Grid Background */}
-              <div style={{
-                position: 'absolute',
-                inset: 0,
-                backgroundImage: `
-                  linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
-                  linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)
-                `,
-                backgroundSize: '24px 24px',
-                backgroundColor: '#10141d'
-              }} />
-
-              {/* Roads Vector Simulation */}
-              <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.4 }}>
-                <path d="M-20,60 Q120,20 220,110 T460,50" fill="none" stroke="#60a5fa" strokeWidth="6" />
-                <path d="M30,190 Q180,90 280,130 T480,30" fill="none" stroke="#ffd700" strokeWidth="4" />
-              </svg>
-
-              {/* Store Discount Pins */}
-              <div style={{
-                position: 'absolute',
-                top: '28%',
-                left: '22%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                backgroundColor: '#ff2d55',
-                color: '#fff',
-                fontWeight: '900',
-                fontSize: '13px',
-                boxShadow: '0 0 12px rgba(255, 45, 85, 0.8)'
-              }}>
-                %
-              </div>
-
-              <div style={{
-                position: 'absolute',
-                top: '46%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                backgroundColor: '#2563eb',
-                color: '#fff',
-                boxShadow: '0 0 18px rgba(37, 99, 235, 0.95)',
-                border: '3px solid #ffffff'
-              }}>
-                <MapPin size={22} fill="#ffffff" color="#ffffff" />
-              </div>
-
-              <div style={{
-                position: 'absolute',
-                top: '32%',
-                right: '22%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '30px',
-                height: '30px',
-                borderRadius: '50%',
-                backgroundColor: '#ff2d55',
-                color: '#fff',
-                fontWeight: '900',
-                fontSize: '12px',
-                boxShadow: '0 0 12px rgba(255, 45, 85, 0.8)'
-              }}>
-                %
-              </div>
-
-              {/* Radar CTA Pill */}
-              <div style={{
-                position: 'absolute',
-                bottom: '12px',
-                right: '12px',
-                backgroundColor: 'rgba(0, 0, 0, 0.85)',
-                border: '1px solid #ffd700',
-                borderRadius: '20px',
-                padding: '5px 14px',
-                color: '#ffd700',
-                fontSize: '11px',
-                fontWeight: '800',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}>
-                <span>Open Full Radar</span>
-                <ArrowRight size={12} />
-              </div>
-            </div>
+            <HomeRadarMap
+              offers={offers}
+              selectedCity={selectedCity}
+              onShowToast={showToast}
+            />
           </div>
 
           {/* Quick Portal Switcher Grid */}

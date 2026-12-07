@@ -751,3 +751,52 @@ html, body {
   display: none !important;
 }
 
+
+/* ==========================================================================
+   MOBILE-RESPONSIVE AUTHENTICATION (LOGIN & SIGNUP)
+   ========================================================================== */
+.auth-page-shell {
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.auth-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.auth-role-card {
+  min-height: 64px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 440px) {
+  .auth-page-shell {
+    padding: 16px 14px 24px;
+  }
+
+  .auth-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .auth-card {
+    padding: 20px 16px !important;
+    border-radius: 22px !important;
+  }
+
+  .auth-page-shell .form-input,
+  .auth-page-shell input,
+  .auth-page-shell select {
+    font-size: 16px !important; /* Prevents iOS Safari auto-zoom */
+    min-height: 46px;
+  }
+}

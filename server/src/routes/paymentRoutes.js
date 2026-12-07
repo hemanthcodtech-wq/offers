@@ -104,7 +104,9 @@ router.post('/verify-payment', async (req, res) => {
       // Update DB if user exists
       if (userEmail && isDbConnected()) {
         try {
-          await sql`UPDATE users SET plan = '₹499/mo Merchant Pass', status = 'Active' WHERE LOWER(email) = ${userEmail.trim().toLowerCase()}`;
+          const cleanEmail = userEmail.trim().toLowerCase();
+          await sql`UPDATE users SET plan = '₹499/mo Merchant Pass', status = 'Active' WHERE LOWER(email) = ${cleanEmail}`;
+          await sql`UPDATE merchants SET plan = '₹499/mo Merchant Pass', status = 'Verified' WHERE LOWER(email) = ${cleanEmail}`;
         } catch (dbErr) {
           console.warn('Neon DB merchant update note:', dbErr.message);
         }

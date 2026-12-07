@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
 import { triggerGoldConfetti } from '../utils/confetti';
+import { calculateDistanceKm, formatDistance } from '../utils/mapbox';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Phone,
@@ -30,12 +31,28 @@ import {
 export default function OfferDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { offers, savedOfferIds, toggleSaveOffer, showToast, trackEngagement } = useApp();
+  const { offers, savedOfferIds, toggleSaveOffer, showToast, trackEngagement, userCoords, selectedCity } = useApp();
 
   const offer = offers.find(o => o.id === id) || offers[0];
+  const cityCenters = {
+    Hyderabad: { lat: 17.4375, lng: 78.4482 },
+    Bengaluru: { lat: 12.9716, lng: 77.5946 },
+    Mumbai: { lat: 19.0760, lng: 72.8777 },
+    'Delhi NCR': { lat: 28.6139, lng: 77.2090 },
+    Chennai: { lat: 13.0827, lng: 80.2707 }
+  };
+  const effectiveCoords = userCoords || cityCenters[selectedCity] || { lat: 17.4375, lng: 78.4482 };
+  const computedDistance =
+    offer?.lat && offer?.lng
+      ? formatDistance(
+          calculateDistanceKm(effectiveCoords.lat, effectiveCoords.lng, Number(offer.lat), Number(offer.lng)),
+          offer.distance
+        )
+      : offer?.distance;
   const isSaved = savedOfferIds.includes(offer?.id);
   const [couponCopied, setCouponCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   // Track customer view on page open
   React.useEffect(() => {
@@ -94,7 +111,7 @@ export default function OfferDetailsPage() {
             marginBottom: '18px'
           }}>
             <img
-              src={offer.bannerImage}
+              src={(offer.gallery && offer.gallery[activeImageIndex]) || offer.bannerImage}
               alt={offer.title}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
@@ -174,27 +191,66 @@ export default function OfferDetailsPage() {
 
           {/* Multi-Photo Carousel / Gallery Thumbnails */}
           {offer.gallery && offer.gallery.length > 1 && (
-            <div style={{ marginBottom: '18px' }}>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: '#ffd700', marginBottom: '8px' }}>
-                📸 Store & Offer Showcase ({offer.gallery.length} Photos)
+            <div style={{
+              background: 'linear-gradient(145deg, #16161b 0%, #101014 100%)',
+              border: '1.5px solid rgba(255, 215, 0, 0.28)',
+              borderRadius: '20px',
+              padding: '14px 16px',
+              marginBottom: '18px',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: '900', color: '#ffd700', letterSpacing: '0.3px' }}>
+                  📸 Store & Offer Showcase
+                </div>
+                <span style={{
+                  fontSize: '10.5px',
+                  fontWeight: '800',
+                  color: '#ffd700',
+                  background: 'rgba(255, 215, 0, 0.12)',
+                  border: '1px solid rgba(255, 215, 0, 0.3)',
+                  padding: '3px 9px',
+                  borderRadius: '10px'
+                }}>
+                  {activeImageIndex + 1} / {offer.gallery.length} Photos
+                </span>
               </div>
-              <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '6px' }}>
-                {offer.gallery.map((img, idx) => (
-                  <img
-                    key={idx}
-                    src={img}
-                    alt={`Showcase ${idx + 1}`}
-                    style={{
-                      width: '90px',
-                      height: '70px',
-                      borderRadius: '12px',
-                      objectFit: 'cover',
-                      border: '1.5px solid rgba(255, 215, 0, 0.4)',
-                      boxShadow: '0 4px 10px rgba(0,0,0,0.5)',
-                      flexShrink: 0
-                    }}
-                  />
-                ))}
+
+              <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '4px' }}>
+                {offer.gallery.map((img, idx) => {
+                  const isActive = idx === activeImageIndex;
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => setActiveImageIndex(idx)}
+                      style={{
+                        position: 'relative',
+                        width: '96px',
+                        height: '68px',
+                        borderRadius: '14px',
+                        overflow: 'hidden',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                        border: isActive ? '2px solid #ffd700' : '1.5px solid rgba(255, 255, 255, 0.12)',
+                        boxShadow: isActive ? '0 0 14px rgba(255, 215, 0, 0.45)' : '0 4px 10px rgba(0,0,0,0.45)',
+                        opacity: isActive ? 1 : 0.65,
+                        transform: isActive ? 'scale(1.02)' : 'scale(1)',
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      <img
+                        src={img}
+                        alt={`Showcase ${idx + 1}`}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block'
+                        }}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -334,7 +390,7 @@ export default function OfferDetailsPage() {
               <div>
                 <div style={{ fontSize: '10.5px', color: '#888', fontWeight: '800' }}>PROXIMITY</div>
                 <div style={{ fontWeight: '800', color: '#fff', fontSize: '13.5px' }}>
-                  {offer.distance} ({offer.location.split(',')[0]})
+                  {computedDistance} ({(offer.location || '').split(',')[0]})
                 </div>
               </div>
             </div>

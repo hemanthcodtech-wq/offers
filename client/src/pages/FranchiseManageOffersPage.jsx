@@ -210,7 +210,7 @@ export default function FranchiseManageOffersPage() {
                 }}>
                   <div style={{ fontSize: '11px', color: '#aaa', display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <Eye size={13} color="#ffd700" />
-                    <span>3,420 Views in Zone</span>
+                    <span>{(offer.viewsCount || offer.views_count || 0).toLocaleString()} Views in Zone</span>
                   </div>
 
                   <div style={{ display: 'flex', gap: '8px' }}>

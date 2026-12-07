@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
+import MapboxLocationPicker from '../components/MapboxLocationPicker';
 import { useApp } from '../context/AppContext';
+import api from '../services/api';
 import {
   Store,
   User,
@@ -20,7 +22,9 @@ import {
 
 export default function BecomeBusinessPage() {
   const navigate = useNavigate();
-  const { user, selectedCity, switchToBusinessRole, showToast } = useApp();
+  const { user, selectedCity, switchToBusinessRole, loginWithCredentials, showToast } = useApp();
+
+  const [checkingExisting, setCheckingExisting] = useState(true);
 
   const [businessName, setBusinessName] = useState(user?.businessName || '');
   const [ownerName, setOwnerName] = useState(user?.name || '');
@@ -36,6 +40,33 @@ export default function BecomeBusinessPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isAlreadyBusiness = user?.role === 'Business' || user?.role === 'Admin';
+
+  useEffect(() => {
+    let active = true;
+    const verifyExistingBusiness = async () => {
+      if (isAlreadyBusiness) {
+        navigate('/business', { replace: true });
+        return;
+      }
+      if (!user?.email) {
+        if (active) setCheckingExisting(false);
+        return;
+      }
+      try {
+        const res = await api.checkBusinessAccount(user.email);
+        if (active && res?.exists && res?.user) {
+          if (res.token) localStorage.setItem('offers_now_token', res.token);
+          loginWithCredentials(res.user.email, '', 'Business', res.user);
+          showToast('Business account found! Switching to Merchant Panel...', 'success');
+          navigate('/business', { replace: true });
+          return;
+        }
+      } catch {}
+      if (active) setCheckingExisting(false);
+    };
+    verifyExistingBusiness();
+    return () => { active = false; };
+  }, [user?.email, isAlreadyBusiness]);
 
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
@@ -94,6 +125,17 @@ export default function BecomeBusinessPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (checkingExisting) {
+    return (
+      <div style={{ paddingBottom: '95px' }}>
+        <Header title="Switch to Business" showBack={true} showNotifications={false} />
+        <div style={{ padding: '60px 20px', textAlign: 'center', color: '#ffd700', fontWeight: '800', fontSize: '14px' }}>
+          Checking for existing business account...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ paddingBottom: '95px' }}>
@@ -394,47 +436,30 @@ export default function BecomeBusinessPage() {
             />
           </div>
 
-          {/* GPS Location Picker */}
+          {/* Interactive Mapbox Location Picker */}
           <div style={{
             background: '#15151a',
-            border: '1px solid rgba(255, 215, 0, 0.2)',
+            border: '1px solid rgba(255, 215, 0, 0.25)',
             borderRadius: '14px',
-            padding: '12px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px'
+            padding: '12px 14px'
           }}>
-            <div>
-              <div style={{ fontSize: '12px', fontWeight: '800', color: '#ffd700' }}>
-                Shop Map Coordinates
-              </div>
-              <div style={{ fontSize: '11px', color: locationCaptured ? '#22c55e' : '#888', marginTop: '2px' }}>
-                {locationCaptured ? `✓ Locked: ${lat}, ${lng}` : `Default: ${lat}, ${lng} (Tap to auto-detect)`}
-              </div>
+            <div style={{ fontSize: '12px', fontWeight: '800', color: '#ffd700', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <MapPin size={14} color="#ffd700" />
+              <span>Pin Shop Location on Mapbox</span>
             </div>
-            <button
-              type="button"
-              onClick={handleDetectLocation}
-              disabled={isLocating}
-              style={{
-                backgroundColor: 'rgba(255, 215, 0, 0.15)',
-                border: '1px solid #ffd700',
-                color: '#ffd700',
-                borderRadius: '10px',
-                padding: '8px 12px',
-                fontSize: '11px',
-                fontWeight: '800',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                whiteSpace: 'nowrap'
+            <MapboxLocationPicker
+              lat={lat}
+              lng={lng}
+              height="190px"
+              onChange={(newLat, newLng) => {
+                setLat(newLat);
+                setLng(newLng);
+                setLocationCaptured(true);
               }}
-            >
-              <LocateFixed size={13} />
-              <span>{isLocating ? 'Locating...' : 'Detect GPS'}</span>
-            </button>
+              onAddressFound={(placeName) => {
+                if (!address.trim()) setAddress(placeName);
+              }}
+            />
           </div>
 
           <button

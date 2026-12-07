@@ -27,7 +27,7 @@ import {
 
 export default function BusinessPostOfferPage() {
   const navigate = useNavigate();
-  const { user, addBusinessOffer, selectedCity, showToast } = useApp();
+  const { user, addBusinessOffer, selectedCity, userCoords, showToast } = useApp();
   const fileInputRef = useRef(null);
 
   const [title, setTitle] = useState('');
@@ -132,6 +132,15 @@ export default function BusinessPostOfferPage() {
 
     setIsSubmitting(true);
 
+    const cityCenters = {
+      Hyderabad: { lat: 17.4375, lng: 78.4482 },
+      Bengaluru: { lat: 12.9716, lng: 77.5946 },
+      Mumbai: { lat: 19.0760, lng: 72.8777 },
+      'Delhi NCR': { lat: 28.6139, lng: 77.2090 },
+      Chennai: { lat: 13.0827, lng: 80.2707 }
+    };
+    const fallbackCoord = cityCenters[selectedCity] || { lat: 17.4375, lng: 78.4482 };
+
     const offerPayload = {
       title: title.trim(),
       tag: discount.includes('BOGO') ? 'BOGO Dhamaka' : 'Special Deal',
@@ -144,8 +153,8 @@ export default function BusinessPostOfferPage() {
       validTill: validTill,
       phone: phone,
       location: `${selectedCity} Central Market`,
-      lat: 17.44,
-      lng: 78.45,
+      lat: userCoords?.lat || fallbackCoord.lat,
+      lng: userCoords?.lng || fallbackCoord.lng,
       rating: 5.0,
       reviews: 1,
       postedBy: user?.role === 'Area Franchise' ? 'franchise' : 'business',

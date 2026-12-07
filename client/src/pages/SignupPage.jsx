@@ -34,6 +34,11 @@ export default function SignupPage() {
   const [city, setCity] = useState('Hyderabad');
   const [businessName, setBusinessName] = useState('');
   const [franchiseZone, setFranchiseZone] = useState('Kukatpally & Ameerpet Zone');
+  const [aadhaar, setAadhaar] = useState('');
+  const [pan, setPan] = useState('');
+  const [bankAccount, setBankAccount] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [bankName, setBankName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreed, setAgreed] = useState(true);
   const [error, setError] = useState('');
@@ -139,7 +144,12 @@ export default function SignupPage() {
         role,
         city,
         businessName: role === 'Business' ? businessName : undefined,
-        franchiseZone: role === 'Area Franchise' ? franchiseZone : undefined
+        franchiseZone: role === 'Area Franchise' ? franchiseZone : undefined,
+        aadhaar: role === 'Area Franchise' ? aadhaar.trim() : undefined,
+        pan: role === 'Area Franchise' ? pan.trim().toUpperCase() : undefined,
+        bankAccount: role === 'Area Franchise' ? bankAccount.trim() : undefined,
+        ifsc: role === 'Area Franchise' ? ifscCode.trim().toUpperCase() : undefined,
+        bankName: role === 'Area Franchise' ? bankName.trim() : undefined
       });
 
       setIsVerifyingOtp(false);
@@ -352,31 +362,113 @@ export default function SignupPage() {
             </div>
           )}
 
-          {/* Conditional Franchise Area Zone */}
+          {/* Conditional Franchise Area Zone & KYC/Bank Details */}
           {role === 'Area Franchise' && (
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', color: '#ffd700', fontWeight: '600', marginBottom: '5px' }}>
-                Requested Area / Zone <span style={{ color: '#ffd700' }}>*</span>
-              </label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <div style={{ position: 'absolute', left: '14px', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}>
-                  <Building size={17} color="#ffd700" />
+            <div style={{
+              background: 'rgba(255, 215, 0, 0.05)',
+              border: '1px solid rgba(255, 215, 0, 0.25)',
+              borderRadius: '16px',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px'
+            }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#ffd700', fontWeight: '600', marginBottom: '5px' }}>
+                  Requested Area / Zone <span style={{ color: '#ffd700' }}>*</span>
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <div style={{ position: 'absolute', left: '14px', pointerEvents: 'none', display: 'flex', alignItems: 'center' }}>
+                    <Building size={17} color="#ffd700" />
+                  </div>
+                  <input
+                    type="text"
+                    className="form-input"
+                    style={{ paddingLeft: '44px' }}
+                    placeholder="e.g. Kukatpally & Ameerpet Zone"
+                    value={franchiseZone}
+                    onChange={(e) => setFranchiseZone(e.target.value)}
+                    required
+                  />
                 </div>
+              </div>
+
+              <div className="auth-grid-2">
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', color: '#ffd700', fontWeight: '600', marginBottom: '4px' }}>
+                    Aadhaar Number *
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="XXXX-XXXX-8921"
+                    value={aadhaar}
+                    onChange={(e) => setAadhaar(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', color: '#ffd700', fontWeight: '600', marginBottom: '4px' }}>
+                    PAN Number *
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="ABCDE1234F"
+                    value={pan}
+                    onChange={(e) => setPan(e.target.value.toUpperCase())}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11.5px', color: '#ffd700', fontWeight: '600', marginBottom: '4px' }}>
+                  Bank Account Number *
+                </label>
                 <input
                   type="text"
                   className="form-input"
-                  style={{ paddingLeft: '44px' }}
-                  placeholder="e.g. Kukatpally & Ameerpet Zone"
-                  value={franchiseZone}
-                  onChange={(e) => setFranchiseZone(e.target.value)}
+                  placeholder="Account Number for Payouts"
+                  value={bankAccount}
+                  onChange={(e) => setBankAccount(e.target.value)}
                   required
                 />
+              </div>
+
+              <div className="auth-grid-2">
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', color: '#ffd700', fontWeight: '600', marginBottom: '4px' }}>
+                    IFSC Code *
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="HDFC0001234"
+                    value={ifscCode}
+                    onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', color: '#ffd700', fontWeight: '600', marginBottom: '4px' }}>
+                    Bank Name *
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="HDFC Bank"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
             </div>
           )}
 
           {/* Email & Phone grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="auth-grid-2">
             <div>
               <label style={{ display: 'block', fontSize: '12px', color: '#b5b5be', fontWeight: '600', marginBottom: '5px' }}>
                 Email (For OTP) <span style={{ color: '#ffd700' }}>*</span>
@@ -448,7 +540,7 @@ export default function SignupPage() {
           </div>
 
           {/* Passwords */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="auth-grid-2">
             <div>
               <label style={{ display: 'block', fontSize: '12px', color: '#b5b5be', fontWeight: '600', marginBottom: '5px' }}>
                 Password <span style={{ color: '#ffd700' }}>*</span>

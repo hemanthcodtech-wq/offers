@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_USER, OFFERS_DATA } from '../data/mockData';
 import api from '../services/api';
+import { reverseGeocodeMapbox } from '../utils/mapbox';
 import {
   INITIAL_CUSTOMERS,
   INITIAL_MERCHANTS,
@@ -91,12 +92,19 @@ export const AppProvider = ({ children }) => {
   const payBusinessPass = () => {
     setBusinessPaid(true);
     localStorage.setItem('offers_now_business_paid', 'true');
-    setUser(prev => ({
-      ...prev,
-      plan: '₹499/mo Merchant Pass',
-      planDesc: 'Store Boost Active (Paid)',
-      isPaidMerchant: true
-    }));
+    setUser(prev => {
+      const updated = {
+        ...prev,
+        plan: '₹499/mo Merchant Pass',
+        planDesc: 'Store Boost Active (Paid)',
+        status: 'Active',
+        isPaidMerchant: true
+      };
+      try {
+        localStorage.setItem('offers_now_user', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     showToast('Payment of ₹499 successful! Merchant Growth Pass Activated 🚀', 'success', 4000);
   };
 
@@ -220,7 +228,50 @@ export const AppProvider = ({ children }) => {
     setNotifications(prev => prev.map(n => ({ ...n, unread: false })));
   };
   const [selectedCity, setSelectedCity] = useState('Hyderabad');
+  const [userCoords, setUserCoords] = useState(null); // { lat, lng } when GPS detected
   const [searchQuery, setSearchQuery] = useState('');
+
+  const detectUserLocation = (showFeedback = false) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setUserCoords({ lat, lng });
+
+        try {
+          const placeName = await reverseGeocodeMapbox(lat, lng);
+          if (placeName) {
+            const knownCities = ['Hyderabad', 'Bengaluru', 'Bangalore', 'Mumbai', 'Delhi', 'Chennai'];
+            const matched = knownCities.find((c) => placeName.toLowerCase().includes(c.toLowerCase()));
+            if (matched) {
+              setSelectedCity(matched === 'Bangalore' ? 'Bengaluru' : matched === 'Delhi' ? 'Delhi NCR' : matched);
+            } else {
+              // Use the locality/city segment from Mapbox place_name
+              const parts = placeName.split(',').map((s) => s.trim());
+              if (parts.length >= 2) {
+                setSelectedCity(parts[1]);
+              }
+            }
+          }
+        } catch {}
+
+        if (showFeedback) {
+          showToast('📍 Location detected! Showing nearby offers.', 'success');
+        }
+      },
+      () => {
+        if (showFeedback) {
+          showToast('Location permission denied. Using selected city.', 'info');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  useEffect(() => {
+    detectUserLocation(false);
+  }, []);
   const [savedOfferIds, setSavedOfferIds] = useState(() => {
     try {
       const saved = localStorage.getItem('offers_now_saved_ids');
@@ -323,9 +374,12 @@ export const AppProvider = ({ children }) => {
           email: f.email,
           status: f.status || 'Active',
           registeredStores: f.registeredStores || f.registered_stores || 0,
-          monthlyEarnings: f.monthlyEarnings || f.monthly_earnings || '₹0',
+          onboardedStoresList: f.onboardedStoresList || [],
+          monthlyEarnings: f.monthlyEarnings || f.monthly_earnings || '₹0 / Mo',
+          settledAmount: f.settledAmount || 0,
+          pendingPayout: f.pendingPayout || 0,
           commissionCut: '30%',
-          payoutStatus: 'Ready',
+          payoutStatus: f.payoutStatus || 'Ready',
           aadhaar: f.aadhaar,
           pan: f.pan,
           bankAccount: f.bankAccount || f.bank_account,
@@ -818,6 +872,8 @@ export const AppProvider = ({ children }) => {
         setOffers,
         selectedCity,
         setSelectedCity,
+        userCoords,
+        detectUserLocation,
         searchQuery,
         setSearchQuery,
         savedOfferIds,

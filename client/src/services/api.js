@@ -75,6 +75,15 @@ export const api = {
     }
   },
 
+  checkBusinessAccount: async (email) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/check-business?email=${encodeURIComponent(email)}`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, exists: false };
+    }
+  },
+
   switchToBusiness: async (businessData) => {
     try {
       const res = await fetch(`${API_BASE_URL}/auth/switch-to-business`, {
@@ -193,6 +202,32 @@ export const api = {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  updateFranchise: async (id, franchiseData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/franchises/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(franchiseData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  settleFranchisePayout: async (id, payoutData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/franchises/${id}/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payoutData)
       });
       return await res.json();
     } catch (err) {

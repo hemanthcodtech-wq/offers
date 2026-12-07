@@ -426,6 +426,60 @@ router.get('/franchises', async (req, res) => {
         ORDER BY created_at DESC
       `;
 
+      // Fetch all merchants onboarded by franchises
+      const franchiseMerchants = await sql`
+        SELECT id, business_name, owner, phone, email, city, category, plan, status, LOWER(added_by_franchise) as franchise_email
+        FROM merchants
+        WHERE added_by_franchise IS NOT NULL
+        ORDER BY created_at DESC
+      `;
+      const merchantsByFranchise = new Map();
+      for (const m of franchiseMerchants) {
+        const list = merchantsByFranchise.get(m.franchise_email) || [];
+        list.push({
+          id: m.id,
+          businessName: m.business_name,
+          owner: m.owner,
+          phone: m.phone,
+          email: m.email,
+          city: m.city,
+          category: m.category,
+          plan: m.plan,
+          status: m.status
+        });
+        merchantsByFranchise.set(m.franchise_email, list);
+      }
+
+      // Sum settled payouts per franchise email
+      let settledMap = new Map();
+      try {
+        const settledRows = await sql`
+          SELECT LOWER(recipient) as recipient_email, SUM(amount) as total_settled
+          FROM transactions
+          WHERE type = 'Franchise Payout' AND status = 'Disbursed'
+          GROUP BY LOWER(recipient)
+        `;
+        settledMap = new Map(settledRows.map(r => [r.recipient_email, Number(r.total_settled || 0)]));
+      } catch {}
+
+      const enrichFranchise = (f) => {
+        const emailKey = (f.email || '').trim().toLowerCase();
+        const onboardedList = merchantsByFranchise.get(emailKey) || [];
+        const stores = onboardedList.length > 0 ? onboardedList.length : Number(f.registered_stores || f.registeredStores || 0);
+        const grossEarnings = stores * 150;
+        const settled = settledMap.get(emailKey) || 0;
+        const pendingPayout = Math.max(0, grossEarnings - settled);
+        return {
+          ...f,
+          registeredStores: stores,
+          onboardedStoresList: onboardedList,
+          monthlyEarnings: `₹${grossEarnings.toLocaleString()} / Mo`,
+          settledAmount: settled,
+          pendingPayout,
+          payoutStatus: pendingPayout > 0 ? `Ready (₹${pendingPayout.toLocaleString()})` : (grossEarnings > 0 ? 'Settled ✓' : 'Ready')
+        };
+      };
+
       const existingEmails = new Set(franchiseRows.map(f => f.email?.toLowerCase()));
       const mappedFranchiseUsers = franchiseUsers
         .filter(u => !existingEmails.has(u.email?.toLowerCase()))
@@ -437,19 +491,64 @@ router.get('/franchises', async (req, res) => {
           phone: u.phone || 'N/A',
           email: u.email,
           status: u.status || 'Active',
-          registeredStores: 0,
-          monthlyEarnings: '₹0 / Mo',
           bankAccount: 'Verified',
           created_at: u.created_at
         }));
 
-      const combined = [...franchiseRows, ...mappedFranchiseUsers];
+      mappedFranchiseUsers.forEach(u => existingEmails.add(u.email?.toLowerCase()));
+
+      // Also include any franchise email found in merchants.added_by_franchise
+      const extraFranchiseEmails = Array.from(merchantsByFranchise.keys()).filter(e => e && !existingEmails.has(e));
+      const extraFranchises = extraFranchiseEmails.map(e => ({
+        id: `frc-${e}`,
+        zone: 'Hyderabad Zone',
+        city: 'Hyderabad',
+        operatorName: e.split('@')[0],
+        phone: 'Verified',
+        email: e,
+        status: 'Active',
+        bankAccount: 'Verified'
+      }));
+
+      const combined = [...franchiseRows, ...mappedFranchiseUsers, ...extraFranchises].map(enrichFranchise);
       return res.json({ success: true, data: combined });
     }
   } catch (err) {
     console.error('Error fetching franchises:', err.message);
   }
   res.json({ success: true, data: fallbackFranchises });
+});
+
+// POST /api/admin/franchises/:id/settle - Settle individual franchise payout
+router.post('/franchises/:id/settle', async (req, res) => {
+  const { id } = req.params;
+  const { amount, email, operatorName } = req.body;
+  try {
+    const settleAmount = Number(amount) || 0;
+    if (settleAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'No pending payout amount to settle.' });
+    }
+
+    const txnId = `TXN-${Date.now().toString().slice(-6)}`;
+    const title = `Franchise Payout Settled (${operatorName || email || id})`;
+    const recipient = (email || id).trim().toLowerCase();
+
+    if (isDbConnected()) {
+      await sql`
+        INSERT INTO transactions (id, title, type, amount, status, recipient, details)
+        VALUES (${txnId}, ${title}, 'Franchise Payout', ${settleAmount}, 'Disbursed', ${recipient}, ${JSON.stringify({ franchiseId: id, settledAt: new Date().toISOString() })}::jsonb)
+      `;
+    }
+
+    return res.json({
+      success: true,
+      message: `Settled ₹${settleAmount.toLocaleString()} to ${operatorName || email}!`,
+      data: { id: txnId, amount: settleAmount, recipient }
+    });
+  } catch (err) {
+    console.error('Error settling franchise payout:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to settle payout: ' + err.message });
+  }
 });
 
 router.post('/franchises', async (req, res) => {
@@ -479,6 +578,53 @@ router.post('/franchises', async (req, res) => {
   }
   fallbackFranchises.unshift(newFranchise);
   res.status(201).json({ success: true, message: 'Franchise allocated successfully!', data: newFranchise });
+});
+
+// PATCH /api/admin/franchises/:id - Edit Franchise KYC & Territory Details
+router.patch('/franchises/:id', async (req, res) => {
+  const { id } = req.params;
+  const { zone, city, operatorName, phone, email, aadhaar, pan, bankAccount, ifsc, bankName } = req.body;
+  try {
+    if (isDbConnected()) {
+      const existing = await sql`SELECT id FROM franchises WHERE id = ${id}`;
+      if (existing && existing.length > 0) {
+        await sql`
+          UPDATE franchises
+          SET zone = COALESCE(${zone}, zone),
+              city = COALESCE(${city}, city),
+              operator_name = COALESCE(${operatorName}, operator_name),
+              phone = COALESCE(${phone}, phone),
+              email = COALESCE(${email}, email),
+              aadhaar = COALESCE(${aadhaar}, aadhaar),
+              pan = COALESCE(${pan}, pan),
+              bank_account = COALESCE(${bankAccount}, bank_account),
+              ifsc = COALESCE(${ifsc}, ifsc),
+              bank_name = COALESCE(${bankName}, bank_name)
+          WHERE id = ${id}
+        `;
+      } else {
+        // Upsert into franchises if it originally came from users table
+        await sql`
+          INSERT INTO franchises (id, zone, city, operator_name, phone, email, status, aadhaar, pan, bank_account, ifsc, bank_name)
+          VALUES (${id}, ${zone || 'Hyderabad Zone'}, ${city || 'Hyderabad'}, ${operatorName || 'Franchise Partner'}, ${phone || ''}, ${email || ''}, 'Active', ${aadhaar || ''}, ${pan || ''}, ${bankAccount || ''}, ${ifsc || ''}, ${bankName || ''})
+          ON CONFLICT (id) DO NOTHING
+        `;
+      }
+      if (email) {
+        await sql`
+          UPDATE users
+          SET name = COALESCE(${operatorName}, name),
+              phone = COALESCE(${phone}, phone),
+              city = COALESCE(${city}, city)
+          WHERE LOWER(email) = ${email.trim().toLowerCase()}
+        `;
+      }
+    }
+    return res.json({ success: true, message: 'Franchise KYC & details updated successfully!' });
+  } catch (err) {
+    console.error('Error updating franchise:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to update franchise: ' + err.message });
+  }
 });
 
 // 4. Approval Pipeline Queues (Connected to Neon DB requests table)

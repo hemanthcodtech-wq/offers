@@ -93,10 +93,10 @@ export default function LoginPage() {
         );
         showToast(res.message || 'Login successful!', 'success');
 
-        if (fromPath && fromPath !== '/login' && fromPath !== '/signup') {
+        if (res.user?.role === 'Admin' || selectedRole === 'Admin') {
+          navigate(fromPath && fromPath.startsWith('/admin') ? fromPath : '/admin');
+        } else if (fromPath && fromPath !== '/login' && fromPath !== '/signup') {
           navigate(fromPath);
-        } else if (res.user?.role === 'Admin' || selectedRole === 'Admin') {
-          navigate('/admin');
         } else if (res.user?.role === 'Business' || selectedRole === 'Business') {
           navigate('/business');
         } else if (res.user?.role === 'Area Franchise' || selectedRole === 'Area Franchise') {
@@ -183,15 +183,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{
-      minHeight: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'space-between',
-      padding: '24px 20px 32px',
-      background: 'radial-gradient(circle at 50% 12%, #29200b 0%, #0c0c0e 82%)',
-      position: 'relative'
-    }}>
+    <div
+      className="auth-page-shell"
+      style={{
+        background: 'radial-gradient(circle at 50% 12%, #29200b 0%, #0c0c0e 82%)',
+        position: 'relative'
+      }}
+    >
       {/* Golden Aura Glow */}
       <div
         style={{
@@ -471,8 +469,10 @@ export default function LoginPage() {
           /* ========================================================
              STEP 2: ENTER EMAIL AND PASSWORD FOR SELECTED ROLE
              ======================================================== */
-          <div style={{
-            background: 'radial-gradient(ellipse at 50% 10%, rgba(255, 215, 0, 0.12) 0%, #15130f 60%, #0d0d11 100%)',
+          <div
+            className="auth-card"
+            style={{
+              background: 'radial-gradient(ellipse at 50% 10%, rgba(255, 215, 0, 0.12) 0%, #15130f 60%, #0d0d11 100%)',
             border: '1.5px solid rgba(255, 215, 0, 0.38)',
             borderRadius: '26px',
             padding: '24px 20px',
@@ -557,6 +557,8 @@ export default function LoginPage() {
                   </div>
                   <input
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     className="form-input"
                     placeholder="name@offersnow.in"
                     value={email}
@@ -602,6 +604,7 @@ export default function LoginPage() {
                   </div>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     className="form-input"
                     placeholder="••••••••"
                     value={password}
@@ -729,6 +732,8 @@ export default function LoginPage() {
           <div style={{
             width: '100%',
             maxWidth: '420px',
+            maxHeight: '90dvh',
+            overflowY: 'auto',
             backgroundColor: '#111115',
             borderRadius: '24px',
             border: '1.5px solid rgba(255, 215, 0, 0.4)',

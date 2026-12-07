@@ -1,31 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import mapboxgl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
 import {
-  Navigation,
-  Compass,
-  Phone,
+  MAPBOX_TOKEN,
+  calculateDistanceKm,
+  formatDistance,
+  createGeoJSONCircle
+} from '../utils/mapbox';
+import {
   ArrowRight,
-  Filter,
   Layers,
   LocateFixed,
-  Route,
-  Store,
-  Sparkles,
-  Search,
-  ExternalLink,
-  Flame,
-  CheckCircle2,
-  Share2,
-  Clock,
-  SlidersHorizontal,
-  MapPin
+  Route
 } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
-import L from 'leaflet';
 
-// City centroid map dictionary
+mapboxgl.accessToken = MAPBOX_TOKEN;
+
+// City centroid map dictionary [lat, lng]
 const CITY_CENTERS = {
   Hyderabad: [17.4375, 78.4482],
   Bengaluru: [12.9716, 77.5946],
@@ -34,29 +28,22 @@ const CITY_CENTERS = {
   Chennai: [13.0827, 80.2707]
 };
 
-// Map Recenter Helper Component
-function RecenterOnCoords({ coords }) {
-  const map = useMap();
-  useEffect(() => {
-    if (coords && coords.length === 2) {
-      map.flyTo(coords, 14, { duration: 1.2 });
-    }
-  }, [coords, map]);
-  return null;
-}
-
 export default function MapPage() {
   const navigate = useNavigate();
   const { offers, selectedCity, showToast } = useApp();
 
-  // User location state (defaults to city center if GPS not granted)
   const defaultCenter = CITY_CENTERS[selectedCity] || [17.4375, 78.4482];
   const [userCoords, setUserCoords] = useState(defaultCenter);
   const [isLocating, setIsLocating] = useState(false);
   const [selectedRadius, setSelectedRadius] = useState(3000); // 3km default
   const [activeCategory, setActiveCategory] = useState('All');
   const [selectedOffer, setSelectedOffer] = useState(offers[0] || null);
-  const [searchFilter, setSearchFilter] = useState('');
+  const [mapStyle, setMapStyle] = useState('dark'); // 'dark' | 'streets'
+
+  const mapContainerRef = useRef(null);
+  const mapRef = useRef(null);
+  const userMarkerRef = useRef(null);
+  const storeMarkersRef = useRef([]);
 
   // Sync center when user changes city from header
   useEffect(() => {
@@ -79,9 +66,9 @@ export default function MapPage() {
         const { latitude, longitude } = pos.coords;
         setUserCoords([latitude, longitude]);
         setIsLocating(false);
-        showToast('Map centered to your GPS location! 📍');
+        showToast('Mapbox centered to your live GPS location! 📍');
       },
-      (err) => {
+      () => {
         setIsLocating(false);
         showToast('Using city center (Enable GPS in browser settings for live radar)', 'info');
       },
@@ -89,40 +76,179 @@ export default function MapPage() {
     );
   };
 
-  // Filter offers based on category & search
-  const filteredOffers = offers.filter((o) => {
-    const matchesCategory =
-      activeCategory === 'All' || o.category?.toLowerCase() === activeCategory.toLowerCase();
-    const matchesSearch =
-      o.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      o.location.toLowerCase().includes(searchFilter.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  // Filter offers and compute live Haversine distance from userCoords
+  const filteredOffers = useMemo(() => {
+    return offers
+      .filter((o) => {
+        const matchesCategory =
+          activeCategory === 'All' || o.category?.toLowerCase() === activeCategory.toLowerCase();
+        return matchesCategory;
+      })
+      .map((o) => {
+        const oLat = Number(o.lat);
+        const oLng = Number(o.lng);
+        const km =
+          !Number.isNaN(oLat) && !Number.isNaN(oLng)
+            ? calculateDistanceKm(userCoords[0], userCoords[1], oLat, oLng)
+            : null;
+        return {
+          ...o,
+          computedDistanceKm: km,
+          displayDistance: formatDistance(km, o.distance || '1.0 km')
+        };
+      });
+  }, [offers, activeCategory, userCoords]);
 
-  // Custom User Location Pin Icon (pulsing blue radar)
-  const userPinIcon = L.divIcon({
-    className: 'custom-user-marker',
-    html: `
+  // Keep selectedOffer updated with computed distance
+  const activeSelectedOffer = useMemo(() => {
+    if (!selectedOffer) return filteredOffers[0] || null;
+    return filteredOffers.find((o) => o.id === selectedOffer.id) || filteredOffers[0] || null;
+  }, [selectedOffer, filteredOffers]);
+
+  // Helper to add/update the gold GeoJSON radar circle on Mapbox
+  const upsertRadarCircle = (map, coords, radiusMeters) => {
+    if (!map || !map.isStyleLoaded()) return;
+    const circleData = createGeoJSONCircle([coords[1], coords[0]], radiusMeters);
+
+    const existingSource = map.getSource('radar-circle-source');
+    if (existingSource) {
+      existingSource.setData(circleData);
+    } else {
+      map.addSource('radar-circle-source', {
+        type: 'geojson',
+        data: circleData
+      });
+      map.addLayer({
+        id: 'radar-circle-fill',
+        type: 'fill',
+        source: 'radar-circle-source',
+        paint: {
+          'fill-color': '#ffd700',
+          'fill-opacity': 0.12
+        }
+      });
+      map.addLayer({
+        id: 'radar-circle-outline',
+        type: 'line',
+        source: 'radar-circle-source',
+        paint: {
+          'line-color': '#ffd700',
+          'line-width': 2,
+          'line-dasharray': [2, 2]
+        }
+      });
+    }
+  };
+
+  // Initialize Mapbox GL Map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const styleUrl =
+      mapStyle === 'dark'
+        ? 'mapbox://styles/mapbox/dark-v11'
+        : 'mapbox://styles/mapbox/streets-v12';
+
+    const map = new mapboxgl.Map({
+      container: mapContainerRef.current,
+      style: styleUrl,
+      center: [userCoords[1], userCoords[0]],
+      zoom: 13.5,
+      attributionControl: true
+    });
+
+    map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+    // Pulsing blue user marker
+    const userEl = document.createElement('div');
+    userEl.innerHTML = `
       <div style="position: relative; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
         <div style="position: absolute; inset: -10px; border-radius: 50%; background: rgba(59, 130, 246, 0.45); animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-        <div style="width: 24px; height: 24px; border-radius: 50%; background: #2563eb; border: 3px solid #ffffff; box-shadow: 0 0 16px rgba(37,99,235,0.95); display: flex; align-items: center; justify-content: center;">
-          <div style="width: 7px; height: 7px; border-radius: 50%; background: #ffffff;"></div>
+        <div style="width: 22px; height: 22px; border-radius: 50%; background: #2563eb; border: 3px solid #ffffff; box-shadow: 0 0 16px rgba(37,99,235,0.95); display: flex; align-items: center; justify-content: center;">
+          <div style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></div>
         </div>
       </div>
-    `,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18]
-  });
+    `;
 
-  // Generator for Luxury Store Marker Icons
-  const createStoreIcon = (offer, isSelected) => {
-    return L.divIcon({
-      className: `store-marker-${offer.id}`,
-      html: `
-        <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.2s;">
+    const userMarker = new mapboxgl.Marker({ element: userEl })
+      .setLngLat([userCoords[1], userCoords[0]])
+      .setPopup(
+        new mapboxgl.Popup({ offset: 18 }).setHTML(
+          '<div style="color:#000;font-weight:800;font-size:12px;">📍 Your Live GPS Location Radar</div>'
+        )
+      )
+      .addTo(map);
+
+    map.on('load', () => {
+      upsertRadarCircle(map, userCoords, selectedRadius);
+    });
+
+    mapRef.current = map;
+    userMarkerRef.current = userMarker;
+
+    return () => {
+      storeMarkersRef.current.forEach((m) => m.remove());
+      storeMarkersRef.current = [];
+      map.remove();
+      mapRef.current = null;
+      userMarkerRef.current = null;
+    };
+  }, []);
+
+  // Handle Mapbox style switch (Dark <-> Streets)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const styleUrl =
+      mapStyle === 'dark'
+        ? 'mapbox://styles/mapbox/dark-v11'
+        : 'mapbox://styles/mapbox/streets-v12';
+    map.setStyle(styleUrl);
+    map.once('style.load', () => {
+      upsertRadarCircle(map, userCoords, selectedRadius);
+    });
+  }, [mapStyle]);
+
+  // Recenter camera, user marker & radar circle when userCoords or selectedRadius change
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLngLat([userCoords[1], userCoords[0]]);
+    }
+
+    map.flyTo({
+      center: [userCoords[1], userCoords[0]],
+      zoom: selectedRadius <= 1000 ? 14.5 : selectedRadius <= 3000 ? 13.2 : 12.2,
+      duration: 900
+    });
+
+    if (map.isStyleLoaded()) {
+      upsertRadarCircle(map, userCoords, selectedRadius);
+    }
+  }, [userCoords, selectedRadius]);
+
+  // Render Offer Store Pins dynamically
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    // Clear old store markers
+    storeMarkersRef.current.forEach((m) => m.remove());
+    storeMarkersRef.current = [];
+
+    filteredOffers.forEach((offer, idx) => {
+      const isSelected = activeSelectedOffer?.id === offer.id;
+      const oLat = Number(offer.lat) || userCoords[0] + 0.004 * (idx + 1);
+      const oLng = Number(offer.lng) || userCoords[1] + 0.004 * (idx + 1);
+
+      const el = document.createElement('div');
+      el.innerHTML = `
+        <div style="display: flex; flex-direction: column; align-items: center; cursor: pointer;">
           <div style="
-            width: ${isSelected ? '46px' : '36px'};
-            height: ${isSelected ? '46px' : '36px'};
+            width: ${isSelected ? '44px' : '34px'};
+            height: ${isSelected ? '44px' : '34px'};
             border-radius: 50%;
             background: ${isSelected ? 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)' : '#ff2d55'};
             color: ${isSelected ? '#000000' : '#ffffff'};
@@ -151,15 +277,41 @@ export default function MapPage() {
             ${offer.discount}
           </div>
         </div>
-      `,
-      iconSize: [46, 60],
-      iconAnchor: [23, 52]
+      `;
+
+      el.addEventListener('click', () => {
+        setSelectedOffer(offer);
+        map.flyTo({ center: [oLng, oLat], zoom: 14.5, duration: 700 });
+      });
+
+      const popup = new mapboxgl.Popup({ offset: 24 }).setHTML(`
+        <div style="color:#000;min-width:140px;">
+          <div style="font-weight:900;font-size:13px;">${offer.title}</div>
+          <div style="color:#d97706;font-weight:800;font-size:11px;">${offer.discount} IN-STORE PASS</div>
+          <div style="font-size:10px;color:#555;margin-top:2px;">📍 ${offer.location || ''} • ${offer.displayDistance}</div>
+        </div>
+      `);
+
+      const marker = new mapboxgl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat([oLng, oLat])
+        .setPopup(popup)
+        .addTo(map);
+
+      storeMarkersRef.current.push(marker);
     });
+  }, [filteredOffers, activeSelectedOffer, userCoords]);
+
+  const handleSelectOfferFromList = (item) => {
+    setSelectedOffer(item);
+    const oLat = Number(item.lat);
+    const oLng = Number(item.lng);
+    if (mapRef.current && !Number.isNaN(oLat) && !Number.isNaN(oLng)) {
+      mapRef.current.flyTo({ center: [oLng, oLat], zoom: 14.5, duration: 750 });
+    }
   };
 
   return (
     <div style={{ position: 'relative', height: '100%', minHeight: 'calc(100vh - 70px)', paddingBottom: '90px' }}>
-      {/* Mobile Header */}
       <Header title={`Live Radar (${selectedCity})`} showBack={false} showNotifications={true} />
 
       {/* Top Interactive Radar Control Bar */}
@@ -233,10 +385,10 @@ export default function MapPage() {
         </div>
       </div>
 
-      {/* Main Dual-View Radar Showcase (Split on Desktop, Seamless View on Mobile) */}
+      {/* Main Dual-View Radar Showcase */}
       <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
         <div className="mobile-map-layout desktop-map-grid">
-          {/* ================= MAP RADAR CANVAS ================= */}
+          {/* ================= MAPBOX GL RADAR CANVAS ================= */}
           <div
             className="mobile-map-canvas-container desktop-map-canvas-container"
             style={{
@@ -246,70 +398,34 @@ export default function MapPage() {
               boxShadow: '0 12px 35px rgba(0,0,0,0.85)'
             }}
           >
-            <MapContainer
-              center={userCoords}
-              zoom={14}
-              scrollWheelZoom={false}
-              style={{ width: '100%', height: '100%' }}
+            <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
+
+            {/* Map Style Toggle (Dark / Streets) */}
+            <button
+              onClick={() => setMapStyle((s) => (s === 'dark' ? 'streets' : 'dark'))}
+              title="Switch Mapbox Style"
+              style={{
+                position: 'absolute',
+                top: '14px',
+                left: '14px',
+                backgroundColor: 'rgba(20, 20, 26, 0.92)',
+                border: '1px solid rgba(255, 215, 0, 0.45)',
+                color: '#ffd700',
+                borderRadius: '12px',
+                padding: '6px 11px',
+                fontSize: '11px',
+                fontWeight: '800',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+                zIndex: 500,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.6)'
+              }}
             >
-              {/* Smooth recenter helper */}
-              <RecenterOnCoords coords={userCoords} />
-
-              {/* CartoDB Voyager Tiles */}
-              <TileLayer
-                attribution='&copy; <a href="https://carto.com/">CARTO</a>'
-                url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-              />
-
-              {/* Radius Scanning Radar Wave Circle */}
-              <Circle
-                center={userCoords}
-                radius={selectedRadius}
-                pathOptions={{
-                  color: '#ffd700',
-                  fillColor: '#ffd700',
-                  fillOpacity: 0.12,
-                  weight: 1.5,
-                  dashArray: '4, 4'
-                }}
-              />
-
-              {/* User Location Marker */}
-              <Marker position={userCoords} icon={userPinIcon}>
-                <Popup>
-                  <div style={{ color: '#000', fontWeight: '800', fontSize: '12px' }}>
-                    📍 Your Live GPS Location Radar
-                  </div>
-                </Popup>
-              </Marker>
-
-              {/* Offer Store Pins */}
-              {filteredOffers.map((offer) => {
-                const isSelected = selectedOffer?.id === offer.id;
-                const pos = [offer.lat || (userCoords[0] + 0.005), offer.lng || (userCoords[1] + 0.005)];
-
-                return (
-                  <Marker
-                    key={offer.id}
-                    position={pos}
-                    icon={createStoreIcon(offer, isSelected)}
-                    eventHandlers={{
-                      click: () => {
-                        setSelectedOffer(offer);
-                      }
-                    }}
-                  >
-                    <Popup>
-                      <div style={{ color: '#000', minWidth: '130px' }}>
-                        <div style={{ fontWeight: '900', fontSize: '13px' }}>{offer.title}</div>
-                        <div style={{ color: '#d97706', fontWeight: '800', fontSize: '11px' }}>{offer.discount} IN-STORE PASS</div>
-                        <div style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>📍 {offer.location}</div>
-                      </div>
-                    </Popup>
-                  </Marker>
-                );
-              })}
-            </MapContainer>
+              <Layers size={13} />
+              <span>{mapStyle === 'dark' ? 'Dark Mode' : 'Street Map'}</span>
+            </button>
 
             {/* GPS Relocate Floating Action Button */}
             <button
@@ -318,7 +434,7 @@ export default function MapPage() {
               className="spring-btn"
               style={{
                 position: 'absolute',
-                bottom: '18px',
+                bottom: '22px',
                 right: '18px',
                 width: '46px',
                 height: '46px',
@@ -340,8 +456,7 @@ export default function MapPage() {
 
           {/* ================= STORE SELECTION & RADAR LISTING ================= */}
           <div className="mobile-radar-drawer" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Selected Store Target Showcase */}
-            {selectedOffer && (
+            {activeSelectedOffer && (
               <div
                 className="spring-card metallic-card"
                 style={{
@@ -361,14 +476,14 @@ export default function MapPage() {
                     </span>
                   </div>
                   <span style={{ fontSize: '12px', color: '#ffd700', fontWeight: '800' }}>
-                    ⚡ {selectedOffer.distance} from center
+                    ⚡ {activeSelectedOffer.displayDistance} away
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', gap: '14px' }}>
                   <img
-                    src={selectedOffer.bannerImage}
-                    alt={selectedOffer.title}
+                    src={activeSelectedOffer.bannerImage}
+                    alt={activeSelectedOffer.title}
                     style={{
                       width: '100px',
                       height: '100px',
@@ -381,7 +496,7 @@ export default function MapPage() {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <h3 style={{ fontSize: '17px', fontWeight: '950', color: '#fff' }}>
-                          {selectedOffer.title}
+                          {activeSelectedOffer.title}
                         </h3>
                         <span style={{
                           backgroundColor: '#ffd700',
@@ -391,20 +506,24 @@ export default function MapPage() {
                           padding: '3px 9px',
                           borderRadius: '12px'
                         }}>
-                          {selectedOffer.discount}
+                          {activeSelectedOffer.discount}
                         </span>
                       </div>
                       <p style={{ fontSize: '12.5px', color: '#b0b0b8', marginTop: '4px', lineHeight: '1.35' }}>
-                        {selectedOffer.description}
+                        {activeSelectedOffer.description}
                       </p>
                       <div style={{ fontSize: '11px', color: '#888', marginTop: '4px' }}>
-                        📍 {selectedOffer.location}
+                        📍 {activeSelectedOffer.location}
                       </div>
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selectedOffer.location)}`}
+                        href={
+                          activeSelectedOffer.lat && activeSelectedOffer.lng
+                            ? `https://www.google.com/maps/dir/?api=1&destination=${activeSelectedOffer.lat},${activeSelectedOffer.lng}`
+                            : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(activeSelectedOffer.location)}`
+                        }
                         target="_blank"
                         rel="noreferrer"
                         style={{
@@ -427,7 +546,7 @@ export default function MapPage() {
                       </a>
 
                       <button
-                        onClick={() => navigate(`/offers/${selectedOffer.id}`)}
+                        onClick={() => navigate(`/offers/${activeSelectedOffer.id}`)}
                         style={{
                           background: 'rgba(255, 215, 0, 0.12)',
                           color: '#ffd700',
@@ -470,11 +589,11 @@ export default function MapPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '270px', overflowY: 'auto' }}>
                 {filteredOffers.map((item) => {
-                  const isSelected = selectedOffer?.id === item.id;
+                  const isSelected = activeSelectedOffer?.id === item.id;
                   return (
                     <div
                       key={item.id}
-                      onClick={() => setSelectedOffer(item)}
+                      onClick={() => handleSelectOfferFromList(item)}
                       style={{
                         padding: '10px 12px',
                         borderRadius: '14px',
@@ -507,7 +626,7 @@ export default function MapPage() {
                             {item.title}
                           </div>
                           <div style={{ fontSize: '11px', color: '#888' }}>
-                            📍 {item.location.split(',')[0]} • {item.distance}
+                            📍 {(item.location || '').split(',')[0]} • {item.displayDistance}
                           </div>
                         </div>
                       </div>

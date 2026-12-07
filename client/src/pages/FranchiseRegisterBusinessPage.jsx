@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
+import MapboxLocationPicker from '../components/MapboxLocationPicker';
 import { useApp } from '../context/AppContext';
 import api from '../services/api';
 import {
@@ -66,23 +67,8 @@ export default function FranchiseRegisterBusinessPage() {
     );
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!shopName.trim() || !ownerName.trim() || !phone.trim() || !email.trim()) {
-      showToast('Please fill all mandatory fields including Email ID', 'error');
-      return;
-    }
-    setIsSubmitting(true);
-
-    const planLabel = planSelected === 'annual_4999' 
-      ? '₹4999 Annual Merchant Pass' 
-      : planSelected === 'quarterly_1299' 
-      ? '₹1299 Quarterly Pass' 
-      : '₹499/mo Merchant Pass';
-
+  const completeOnboarding = async (planLabel) => {
     const cleanDiscount = `${discountPercent}%`;
-
-    // 1. Post to live database backend
     try {
       await api.postMerchant({
         businessName: shopName.trim(),
@@ -98,7 +84,6 @@ export default function FranchiseRegisterBusinessPage() {
         lng: Number(lng) || 78.45
       });
 
-      // 2. Also register initial store deal to Neon DB with exact map coordinates
       const newOffer = {
         title: shopName.trim(),
         tag: 'New Store Launch',
@@ -131,7 +116,87 @@ export default function FranchiseRegisterBusinessPage() {
 
     setIsSubmitting(false);
     setSubmitted(true);
-    showToast(`Successfully registered ${shopName} to your territory!`, 'success');
+    showToast(`Payment verified & ${shopName} onboarded to your territory! 🚀`, 'success');
+  };
+
+  const selectedAmount = planSelected === 'annual_4999' ? 4999 : planSelected === 'quarterly_1299' ? 1299 : 499;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!shopName.trim() || !ownerName.trim() || !phone.trim() || !email.trim()) {
+      showToast('Please fill all mandatory fields including Email ID', 'error');
+      return;
+    }
+    setIsSubmitting(true);
+
+    const planLabel = planSelected === 'annual_4999'
+      ? '₹4999 Annual Merchant Pass'
+      : planSelected === 'quarterly_1299'
+      ? '₹1299 Quarterly Pass'
+      : '₹499/mo Merchant Pass';
+
+    try {
+      const orderRes = await api.createPaymentOrder(selectedAmount, planLabel, email.trim() || user?.email);
+      if (!orderRes.success) {
+        showToast(orderRes.message || 'Could not initiate Razorpay order.', 'error');
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (orderRes.isSimulated || !window.Razorpay || orderRes.keyId === 'rzp_test_placeholder') {
+        setTimeout(async () => {
+          await api.verifyPayment({
+            razorpay_order_id: orderRes.orderId,
+            razorpay_payment_id: `pay_sim_${Date.now()}`,
+            userEmail: email.trim().toLowerCase(),
+            isSimulated: true
+          });
+          await completeOnboarding(planLabel);
+        }, 1000);
+        return;
+      }
+
+      const options = {
+        key: orderRes.keyId,
+        amount: orderRes.amount,
+        currency: orderRes.currency,
+        name: 'Offers NOW',
+        description: `${planLabel} — ${shopName.trim()}`,
+        order_id: orderRes.orderId,
+        handler: async function (response) {
+          const verifyRes = await api.verifyPayment({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+            userEmail: email.trim().toLowerCase()
+          });
+          if (verifyRes.success) {
+            await completeOnboarding(planLabel);
+          } else {
+            setIsSubmitting(false);
+            showToast(verifyRes.message || 'Payment verification failed', 'error');
+          }
+        },
+        prefill: {
+          name: ownerName.trim(),
+          email: email.trim(),
+          contact: phone.trim()
+        },
+        theme: { color: '#ffd700' },
+        modal: {
+          ondismiss: () => {
+            setIsSubmitting(false);
+            showToast('Payment cancelled', 'info');
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      setIsSubmitting(false);
+      showToast('Payment error: ' + err.message, 'error');
+    }
   };
 
   return (
@@ -418,90 +483,34 @@ export default function FranchiseRegisterBusinessPage() {
               </div>
             </div>
 
-            {/* GPS & Map Geolocation Coordinates for Distance Calculation */}
+            {/* Interactive Mapbox Geolocation Picker for Customer Distance Calculation */}
             <div style={{
               background: '#15151a',
-              border: '1px solid rgba(255, 215, 0, 0.2)',
+              border: '1px solid rgba(255, 215, 0, 0.25)',
               borderRadius: '14px',
               padding: '12px 14px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#ffd700', fontWeight: '800' }}>
                   <MapPin size={14} color="#ffd700" />
-                  <span>Map Location & Customer Distance Tracking</span>
+                  <span>Mapbox Shop Location & Customer Distance Tracking</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={handleDetectLocation}
-                  disabled={isLocating}
-                  style={{
-                    backgroundColor: 'rgba(255, 215, 0, 0.15)',
-                    border: '1px solid #ffd700',
-                    color: '#ffd700',
-                    borderRadius: '10px',
-                    padding: '4px 10px',
-                    fontSize: '10px',
-                    fontWeight: '800',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
-                >
-                  <span>{isLocating ? 'Detecting GPS...' : '📍 Auto-Detect Shop GPS'}</span>
-                </button>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <span style={{ fontSize: '10px', color: '#888' }}>Latitude:</span>
-                  <input
-                    type="number"
-                    step="any"
-                    value={lat}
-                    onChange={(e) => {
-                      setLat(parseFloat(e.target.value) || 17.44);
-                      setLocationCaptured(true);
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: '#101014',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      color: '#fff',
-                      fontSize: '12px',
-                      marginTop: '2px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-                <div>
-                  <span style={{ fontSize: '10px', color: '#888' }}>Longitude:</span>
-                  <input
-                    type="number"
-                    step="any"
-                    value={lng}
-                    onChange={(e) => {
-                      setLng(parseFloat(e.target.value) || 78.45);
-                      setLocationCaptured(true);
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: '#101014',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      color: '#fff',
-                      fontSize: '12px',
-                      marginTop: '2px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-              </div>
+              <MapboxLocationPicker
+                lat={lat}
+                lng={lng}
+                height="200px"
+                onChange={(newLat, newLng) => {
+                  setLat(newLat);
+                  setLng(newLng);
+                  setLocationCaptured(true);
+                }}
+                onAddressFound={(placeName) => {
+                  if (!address.trim()) setAddress(placeName);
+                }}
+              />
               <div style={{ fontSize: '10px', color: locationCaptured ? '#22c55e' : '#888', marginTop: '6px' }}>
-                {locationCaptured ? '✓ GPS Geolocation locked for precision customer distance calculation' : 'Tip: Exact coordinates allow nearby customers to see distance (e.g. 0.4 km away)'}
+                {locationCaptured ? '✓ Mapbox Geolocation locked for precision customer distance calculation' : 'Tip: Search or drop a pin so nearby customers see exact distance (e.g. 0.4 km away)'}
               </div>
             </div>
 
