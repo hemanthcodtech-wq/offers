@@ -25,14 +25,21 @@ export default function MapboxLocationPicker({
   // Initialize Mapbox map once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+    if (!MAPBOX_TOKEN) return;
 
-    const map = new mapboxgl.Map({
-      container: mapContainerRef.current,
-      style: 'mapbox://styles/mapbox/dark-v11',
-      center: [Number(lng) || 78.45, Number(lat) || 17.44],
-      zoom: 14,
-      attributionControl: false
-    });
+    let map;
+    try {
+      map = new mapboxgl.Map({
+        container: mapContainerRef.current,
+        style: 'mapbox://styles/mapbox/dark-v11',
+        center: [Number(lng) || 78.45, Number(lat) || 17.44],
+        zoom: 14,
+        attributionControl: false
+      });
+    } catch (err) {
+      console.warn('Mapbox picker init skipped:', err?.message);
+      return;
+    }
 
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
 

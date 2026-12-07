@@ -143,19 +143,26 @@ export default function MapPage() {
   // Initialize Mapbox GL Map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+    if (!MAPBOX_TOKEN) return;
 
     const styleUrl =
       mapStyle === 'dark'
         ? 'mapbox://styles/mapbox/dark-v11'
         : 'mapbox://styles/mapbox/streets-v12';
 
-    const map = new mapboxgl.Map({
-      container: mapContainerRef.current,
-      style: styleUrl,
-      center: [userCoords[1], userCoords[0]],
-      zoom: 13.5,
-      attributionControl: true
-    });
+    let map;
+    try {
+      map = new mapboxgl.Map({
+        container: mapContainerRef.current,
+        style: styleUrl,
+        center: [userCoords[1], userCoords[0]],
+        zoom: 13.5,
+        attributionControl: true
+      });
+    } catch (err) {
+      console.warn('Mapbox init skipped:', err?.message);
+      return;
+    }
 
     map.addControl(new mapboxgl.NavigationControl(), 'top-right');
 

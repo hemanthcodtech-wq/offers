@@ -68,14 +68,21 @@ export default function HomeRadarMap({ offers = [], selectedCity = 'Hyderabad', 
   // Initialize Mapbox GL mini-map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+    if (!MAPBOX_TOKEN) return;
 
-    const map = new mapboxgl.Map({
-      container: mapContainerRef.current,
-      style: 'mapbox://styles/mapbox/dark-v11',
-      center: [userCoords[1], userCoords[0]],
-      zoom: 12.8,
-      attributionControl: false
-    });
+    let map;
+    try {
+      map = new mapboxgl.Map({
+        container: mapContainerRef.current,
+        style: 'mapbox://styles/mapbox/dark-v11',
+        center: [userCoords[1], userCoords[0]],
+        zoom: 12.8,
+        attributionControl: false
+      });
+    } catch (err) {
+      console.warn('Mapbox init skipped:', err?.message);
+      return;
+    }
 
     const userEl = document.createElement('div');
     userEl.innerHTML = `
