@@ -84,9 +84,9 @@ export default function BusinessPostOfferPage() {
         const res = await api.uploadImage(reader.result, 'offers-now/deals');
         if (res && res.success && res.url) {
           setPhotos(prev => [...prev, res.url]);
-          showToast('Image uploaded to Cloudinary! ☁️', 'success');
+          showToast('Image uploaded to S3! ☁️', 'success');
         } else {
-          showToast(res?.message || 'Cloudinary upload failed. Check server/.env keys.', 'error', 4500);
+          showToast(res?.message || 'S3 upload failed. Check server AWS S3 configuration.', 'error', 4500);
         }
       } catch (err) {
         showToast('Upload error: ' + err.message, 'error');

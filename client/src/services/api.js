@@ -439,7 +439,7 @@ export const api = {
     }
   },
 
-  // Cloudinary Image Upload
+  // Amazon S3 Image Upload
   uploadImage: async (imageData, folder = 'offers-now') => {
     try {
       const res = await fetch(`${API_BASE_URL}/upload/image`, {

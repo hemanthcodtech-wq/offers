@@ -1,80 +1,43 @@
 import express from 'express';
-import { v2 as cloudinary } from 'cloudinary';
-
-const router = express.Router();
-
-function isCloudinaryConfigured() {
-  return Boolean(
-    process.env.CLOUDINARY_URL ||
-    (
-      process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET &&
-      !process.env.CLOUDINARY_CLOUD_NAME.includes('your_')
-    )
-  );
-}
-
-// Configure Cloudinary from env
-function configureCloudinary() {
-  if (process.env.CLOUDINARY_URL) {
-    cloudinary.config({ secure: true });
-  } else {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-      secure: true
-    });
-  }
-}
+import { uploadImageToS3, UploadError } from '../services/s3UploadService.js';
 
 /**
- * POST /api/upload/image
- * Accepts { image: "<base64 data URI or remote URL>", folder?: "offers-now" }
- * Uploads to Cloudinary and returns { success: true, url, publicId }
+ * Creates the upload router. Accepts optional dependencies for unit/integration testing.
  */
-router.post('/image', async (req, res) => {
-  try {
-    const { image, folder = 'offers-now' } = req.body;
+export function createUploadRouter(deps = {}) {
+  const router = express.Router();
 
-    if (!image || typeof image !== 'string') {
-      return res.status(400).json({ success: false, message: 'No image data provided.' });
-    }
+  /**
+   * POST /api/upload/image
+   * Accepts { image: "<base64 data URI or remote URL>", folder?: "offers-now" }
+   * Uploads to Amazon S3 and returns { success: true, url, publicId, width, height }
+   */
+  router.post('/image', async (req, res) => {
+    try {
+      const { image, folder } = req.body || {};
+      const result = await uploadImageToS3({ image, folder }, deps);
+      return res.json(result);
+    } catch (err) {
+      if (err instanceof UploadError) {
+        if (err.statusCode >= 500) {
+          console.error('S3 upload error:', err.message);
+        }
+        return res.status(err.statusCode).json({
+          success: false,
+          ...(err.needsConfig ? { needsConfig: true } : {}),
+          message: err.message
+        });
+      }
 
-    if (!isCloudinaryConfigured()) {
-      return res.status(503).json({
+      console.error('Unexpected upload error:', err?.message || err);
+      return res.status(500).json({
         success: false,
-        needsConfig: true,
-        message: 'Cloudinary credentials not configured in server/.env (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET).'
+        message: 'S3 upload failed.'
       });
     }
+  });
 
-    configureCloudinary();
+  return router;
+}
 
-    const result = await cloudinary.uploader.upload(image, {
-      folder,
-      resource_type: 'image',
-      transformation: [
-        { width: 1200, crop: 'limit' },
-        { quality: 'auto:good', fetch_format: 'auto' }
-      ]
-    });
-
-    return res.json({
-      success: true,
-      url: result.secure_url,
-      publicId: result.public_id,
-      width: result.width,
-      height: result.height
-    });
-  } catch (err) {
-    console.error('Cloudinary upload error:', err.message);
-    return res.status(500).json({
-      success: false,
-      message: 'Cloudinary upload failed: ' + err.message
-    });
-  }
-});
-
-export default router;
+export default createUploadRouter();

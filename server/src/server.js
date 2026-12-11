@@ -78,6 +78,23 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Return JSON errors for oversized or malformed request bodies
+app.use((err, req, res, next) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'Request payload exceeds the 15 MB limit.'
+    });
+  }
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid JSON request body.'
+    });
+  }
+  return next(err);
+});
+
 // Start Server
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
