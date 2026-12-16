@@ -614,7 +614,14 @@ export default function SignupPage() {
               }}
             />
             <label htmlFor="terms" style={{ fontSize: '11.5px', color: '#a0a0a8', cursor: 'pointer', userSelect: 'none' }}>
-              I agree to Offers NOW Privacy Policy and User Terms.
+              I agree to Offers NOW{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#ffd700', textDecoration: 'underline' }}>
+                Privacy Policy
+              </a>{' '}
+              and{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#ffd700', textDecoration: 'underline' }}>
+                User Terms
+              </a>.
             </label>
           </div>
 

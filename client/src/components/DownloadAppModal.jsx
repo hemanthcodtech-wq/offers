@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { Smartphone, Download, X, QrCode, Sparkles, CheckCircle2 } from 'lucide-react';
 import AppLogo from './AppLogo';
 import { useApp } from '../context/AppContext';
+import { isStandaloneApp } from '../utils/isStandaloneApp';
 
 export default function DownloadAppModal() {
   const [isOpen, setIsOpen] = useState(false);
   const { showToast } = useApp();
+  const isApkOrStandalone = isStandaloneApp();
 
   useEffect(() => {
+    if (isApkOrStandalone) return;
     // Show prompt automatically after 4 seconds if not closed this session
     const dismissed = sessionStorage.getItem('offers_app_modal_dismissed');
     if (!dismissed) {
@@ -16,7 +19,7 @@ export default function DownloadAppModal() {
       }, 4000);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [isApkOrStandalone]);
 
   const handleDismiss = () => {
     setIsOpen(false);

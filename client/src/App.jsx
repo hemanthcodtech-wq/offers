@@ -56,6 +56,9 @@ import ChangeAreaPage from './pages/ChangeAreaPage';
 import HelpSupportPage from './pages/HelpSupportPage';
 import AboutUsPage from './pages/AboutUsPage';
 import BecomeBusinessPage from './pages/BecomeBusinessPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsOfServicePage from './pages/TermsOfServicePage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
 
 function ProtectedRoute({ children, allowedRoles, requireBusinessPaid = false, requireFranchiseApproved = false }) {
   const { isAuthenticated, user, businessPaid, franchiseApproved, showToast } = useApp();
@@ -132,6 +135,9 @@ function AppLayout() {
             <Route path="/" element={<SplashScreen />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsOfServicePage />} />
+            <Route path="/delete-account" element={<DeleteAccountPage />} />
 
             {/* Mandatory Protected Routes */}
             <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />

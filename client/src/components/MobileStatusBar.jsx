@@ -1,7 +1,10 @@
 import React from 'react';
 import { Wifi, Battery, Signal } from 'lucide-react';
+import { isStandaloneApp } from '../utils/isStandaloneApp';
 
 export default function MobileStatusBar() {
+  if (isStandaloneApp()) return null;
+
   const currentTime = '9:41';
 
   return (

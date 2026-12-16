@@ -713,4 +713,47 @@ router.post('/switch-to-business', async (req, res) => {
   }
 });
 
+// DELETE /api/auth/delete-account - Permanently delete user account (Play Store requirement)
+router.delete('/delete-account', async (req, res) => {
+  try {
+    let targetEmail = req.body?.email?.trim()?.toLowerCase();
+    let targetId = null;
+
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+        targetId = decoded.id;
+        if (decoded.email) targetEmail = decoded.email.toLowerCase();
+      } catch {
+        // Ignore invalid token and fall back to email if provided
+      }
+    }
+
+    if (!targetId && !targetEmail) {
+      return res.status(400).json({ success: false, message: 'Email or valid authentication token is required.' });
+    }
+
+    if (isDbConnected()) {
+      if (targetId) {
+        await sql`DELETE FROM users WHERE id = ${targetId}`;
+      } else {
+        await sql`DELETE FROM users WHERE LOWER(email) = ${targetEmail}`;
+      }
+    }
+
+    const idx = inMemoryUsers.findIndex(
+      (u) => (targetId && u.id === targetId) || (targetEmail && u.email?.toLowerCase() === targetEmail)
+    );
+    if (idx !== -1) {
+      inMemoryUsers.splice(idx, 1);
+    }
+
+    res.json({ success: true, message: 'Account and associated personal data have been deleted.' });
+  } catch (err) {
+    console.error('Error in delete-account:', err);
+    res.status(500).json({ success: false, message: 'Failed to delete account: ' + err.message });
+  }
+});
+
 export default router;
