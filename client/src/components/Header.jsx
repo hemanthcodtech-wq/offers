@@ -86,11 +86,7 @@ export default function Header({
                   </div>
                   <div
                     style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px', cursor: 'pointer' }}
-                    onClick={() => {
-                      const cities = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi NCR', 'Chennai'];
-                      const nextIndex = (cities.indexOf(selectedCity) + 1) % cities.length;
-                      setSelectedCity(cities[nextIndex]);
-                    }}
+                    onClick={() => navigate('/profile/change-area')}
                   >
                     <span style={{ color: '#ffd700', fontSize: '12px', fontWeight: '700' }}>
                       📍 {selectedCity}

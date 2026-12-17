@@ -83,179 +83,189 @@ export default function DesktopNavbar() {
           </div>
         </div>
 
-        {/* 2. City Selector Pill */}
-        <div ref={cityDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
-          <button
-            onClick={() => setCityOpen(!cityOpen)}
-            className="spring-btn"
-            style={{
+        {isAdmin && user?.role === 'Admin' ? (
+          <>
+            {/* Admin Command Mode Header */}
+            <div style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.12) 0%, rgba(20, 20, 24, 0.9) 100%)',
-              border: cityOpen ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.35)',
-              padding: '6px 12px',
-              borderRadius: '20px',
+              background: 'rgba(255, 215, 0, 0.12)',
+              border: '1px solid rgba(255, 215, 0, 0.4)',
+              borderRadius: '18px',
+              padding: '5px 12px',
               color: '#ffd700',
-              fontSize: '12px',
-              fontWeight: '800',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <MapPin size={12} color="#ffd700" />
-            <span>{selectedCity}</span>
-            <ChevronDown size={13} color="#ffd700" />
-          </button>
+              fontSize: '11px',
+              fontWeight: '900',
+              letterSpacing: '0.6px',
+              flexShrink: 0
+            }}>
+              <ShieldAlert size={13} color="#ffd700" />
+              <span>ADMIN PANEL</span>
+            </div>
 
-          {cityOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                left: 0,
-                background: 'rgba(18, 18, 22, 0.98)',
-                backdropFilter: 'blur(20px)',
-                border: '1.5px solid #ffd700',
-                borderRadius: '14px',
-                padding: '6px',
-                minWidth: '160px',
-                boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85), 0 0 15px rgba(255, 215, 0, 0.2)',
-                zIndex: 1000
-              }}
-            >
-              {cities.map((city) => (
-                <div
-                  key={city}
-                  onClick={() => {
-                    setSelectedCity(city);
-                    setCityOpen(false);
-                    showToast(`Region switched to ${city}`);
-                  }}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: selectedCity === city ? '800' : '600',
-                    color: selectedCity === city ? '#000000' : '#ffffff',
-                    background: selectedCity === city ? 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)' : 'transparent',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '2px'
-                  }}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {[
+                { label: 'Dashboard', path: '/admin', end: true },
+                { label: 'Payments & QR', path: '/admin/payments' },
+                { label: 'Merchants', path: '/admin/merchants' },
+                { label: 'Franchises', path: '/admin/franchises' },
+                { label: 'Users', path: '/admin/users' },
+                { label: 'Broadcast', path: '/admin/notifications' }
+              ].map((link) => (
+                <NavLink
+                  key={link.path}
+                  to={link.path}
+                  end={link.end}
+                  className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
                 >
-                  <span>📍 {city}</span>
-                  {selectedCity === city && <CheckCircle2 size={13} color="#000" />}
-                </div>
+                  {link.label}
+                </NavLink>
               ))}
             </div>
-          )}
-        </div>
 
-        {/* 3. Search Bar */}
-        <div style={{ flex: '1 1 200px', maxWidth: '300px', minWidth: '150px', position: 'relative' }}>
-          <div style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            background: '#141418',
-            borderRadius: '22px',
-            border: searchFocused ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.25)',
-            boxShadow: searchFocused ? '0 0 12px rgba(255, 215, 0, 0.3)' : 'none',
-            transition: 'all 0.2s'
-          }}>
-            <Search
-              size={14}
-              color={searchFocused ? '#ffd700' : '#888'}
-              style={{ marginLeft: '12px', flexShrink: 0 }}
-            />
-            <input
-              type="text"
-              placeholder="Search deals, stores..."
-              value={searchQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%',
-                background: 'transparent',
-                border: 'none',
-                padding: '8px 10px',
-                color: '#ffffff',
-                fontSize: '12px',
-                outline: 'none'
-              }}
-            />
-            {searchQuery && (
+            <button
+              onClick={() => navigate('/home')}
+              className="desktop-portal-badge"
+              title="Preview Consumer Website"
+              style={{ flexShrink: 0 }}
+            >
+              <Home size={13} color="#ffd700" />
+              <span>View Website</span>
+            </button>
+          </>
+        ) : (
+          <>
+            {/* 2. City Selector Pill -> Opens Dedicated Location Picker */}
+            <div ref={cityDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
               <button
-                onClick={() => setSearchQuery('')}
+                onClick={() => navigate('/profile/change-area')}
+                className="spring-btn"
                 style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#888',
-                  paddingRight: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.12) 0%, rgba(20, 20, 24, 0.9) 100%)',
+                  border: location.pathname === '/profile/change-area' ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.35)',
+                  padding: '6px 12px',
+                  borderRadius: '20px',
+                  color: '#ffd700',
+                  fontSize: '12px',
+                  fontWeight: '800',
                   cursor: 'pointer',
-                  display: 'flex'
+                  whiteSpace: 'nowrap'
                 }}
               >
-                <X size={13} />
+                <MapPin size={12} color="#ffd700" />
+                <span>{selectedCity}</span>
+                <ChevronDown size={13} color="#ffd700" />
               </button>
-            )}
-          </div>
-        </div>
+            </div>
 
-        {/* 4. Navigation Links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-          <NavLink
-            to="/home"
-            className={({ isActive }) => `desktop-nav-link ${isActive && !isAdmin && !isBusiness && !isFranchise ? 'active' : ''}`}
-          >
-            Home
-          </NavLink>
-          <NavLink
-            to="/offers"
-            className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
-          >
-            Offers
-          </NavLink>
-          <NavLink
-            to="/map"
-            className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Compass size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
-            Radar Map
-          </NavLink>
-          <NavLink
-            to={user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business'}
-            className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Store size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
-            {user?.role === 'Business' || user?.role === 'Admin' ? 'Business' : 'Switch to Business'}
-          </NavLink>
-        </div>
+            {/* 3. Search Bar */}
+            <div style={{ flex: '1 1 200px', maxWidth: '300px', minWidth: '150px', position: 'relative' }}>
+              <div style={{
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                background: '#141418',
+                borderRadius: '22px',
+                border: searchFocused ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.25)',
+                boxShadow: searchFocused ? '0 0 12px rgba(255, 215, 0, 0.3)' : 'none',
+                transition: 'all 0.2s'
+              }}>
+                <Search
+                  size={14}
+                  color={searchFocused ? '#ffd700' : '#888'}
+                  style={{ marginLeft: '12px', flexShrink: 0 }}
+                />
+                <input
+                  type="text"
+                  placeholder="Search deals, stores..."
+                  value={searchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    width: '100%',
+                    background: 'transparent',
+                    border: 'none',
+                    padding: '8px 10px',
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    outline: 'none'
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#888',
+                      paddingRight: '10px',
+                      cursor: 'pointer',
+                      display: 'flex'
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
 
-        {/* 5. Portal Badges */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-          <button
-            onClick={() => navigate(user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business')}
-            className={`desktop-portal-badge ${isBusiness || location.pathname === '/switch-to-business' ? 'active-badge' : ''}`}
-            title="Merchant Portal"
-          >
-            <Store size={13} />
-            <span>Store @ ₹499</span>
-          </button>
+            {/* 4. Navigation Links */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              <NavLink
+                to="/home"
+                className={({ isActive }) => `desktop-nav-link ${isActive && !isAdmin && !isBusiness && !isFranchise ? 'active' : ''}`}
+              >
+                Home
+              </NavLink>
+              <NavLink
+                to="/offers"
+                className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
+              >
+                Offers
+              </NavLink>
+              <NavLink
+                to="/map"
+                className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
+              >
+                <Compass size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
+                Radar Map
+              </NavLink>
+              <NavLink
+                to={user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business'}
+                className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}
+              >
+                <Store size={13} style={{ display: 'inline', marginRight: '4px', verticalAlign: '-2px' }} />
+                {user?.role === 'Business' || user?.role === 'Admin' ? 'Business' : 'Switch to Business'}
+              </NavLink>
+            </div>
 
-          <button
-            onClick={() => navigate('/franchise')}
-            className={`desktop-portal-badge ${isFranchise ? 'active-badge' : ''}`}
-            title="Franchise Hub"
-          >
-            <Crown size={13} color="#ffd700" />
-            <span>Franchise</span>
-          </button>
-        </div>
+            {/* 5. Portal Badges */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+              <button
+                onClick={() => navigate(user?.role === 'Business' || user?.role === 'Admin' ? '/business' : '/switch-to-business')}
+                className={`desktop-portal-badge ${isBusiness || location.pathname === '/switch-to-business' ? 'active-badge' : ''}`}
+                title="Merchant Portal"
+              >
+                <Store size={13} />
+                <span>Store @ ₹499</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/franchise')}
+                className={`desktop-portal-badge ${isFranchise ? 'active-badge' : ''}`}
+                title="Franchise Hub"
+              >
+                <Crown size={13} color="#ffd700" />
+                <span>Franchise</span>
+              </button>
+            </div>
+          </>
+        )}
 
         {/* 6. Notifications Bell & 7. Profile Avatar (only when authenticated) */}
         {isAuthenticated ? (

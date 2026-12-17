@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import MobileStatusBar from './components/MobileStatusBar';
@@ -19,35 +19,35 @@ import SignupPage from './pages/SignupPage';
 import HomePage from './pages/HomePage';
 import OffersPage from './pages/OffersPage';
 import OfferDetailsPage from './pages/OfferDetailsPage';
-import MapPage from './pages/MapPage';
+const MapPage = lazy(() => import('./pages/MapPage'));
 import ProfilePage from './pages/ProfilePage';
 import SubscribePage from './pages/SubscribePage';
 
-// Admin Master Command Hub
-import AdminDashboardPage from './pages/AdminDashboardPage';
-import AdminCustomersPage from './pages/AdminCustomersPage';
-import AdminMerchantsPage from './pages/AdminMerchantsPage';
-import AdminFranchisesPage from './pages/AdminFranchisesPage';
-import AdminFinancePage from './pages/AdminFinancePage';
-import AdminPaymentsPage from './pages/AdminPaymentsPage';
-import AdminShopRequestsPage from './pages/AdminShopRequestsPage';
-import AdminFranchiseRequestsPage from './pages/AdminFranchiseRequestsPage';
-import AdminOfferRequestsPage from './pages/AdminOfferRequestsPage';
-import AdminNotificationsPage from './pages/AdminNotificationsPage';
+// Admin Master Command Hub (lazy-loaded so initial load stays fast)
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const AdminCustomersPage = lazy(() => import('./pages/AdminCustomersPage'));
+const AdminMerchantsPage = lazy(() => import('./pages/AdminMerchantsPage'));
+const AdminFranchisesPage = lazy(() => import('./pages/AdminFranchisesPage'));
+const AdminFinancePage = lazy(() => import('./pages/AdminFinancePage'));
+const AdminPaymentsPage = lazy(() => import('./pages/AdminPaymentsPage'));
+const AdminShopRequestsPage = lazy(() => import('./pages/AdminShopRequestsPage'));
+const AdminFranchiseRequestsPage = lazy(() => import('./pages/AdminFranchiseRequestsPage'));
+const AdminOfferRequestsPage = lazy(() => import('./pages/AdminOfferRequestsPage'));
+const AdminNotificationsPage = lazy(() => import('./pages/AdminNotificationsPage'));
 
 // Business Merchant Portal & Sub-Pages
-import BusinessPanelPage from './pages/BusinessPanelPage';
-import BusinessPostOfferPage from './pages/BusinessPostOfferPage';
-import BusinessAnalyticsPage from './pages/BusinessAnalyticsPage';
-import BusinessProfilePage from './pages/BusinessProfilePage';
+const BusinessPanelPage = lazy(() => import('./pages/BusinessPanelPage'));
+const BusinessPostOfferPage = lazy(() => import('./pages/BusinessPostOfferPage'));
+const BusinessAnalyticsPage = lazy(() => import('./pages/BusinessAnalyticsPage'));
+const BusinessProfilePage = lazy(() => import('./pages/BusinessProfilePage'));
 
 // Franchise Portal & Dedicated Sub-Pages
-import FranchisePanelPage from './pages/FranchisePanelPage';
-import FranchiseRegisterBusinessPage from './pages/FranchiseRegisterBusinessPage';
-import FranchiseManageOffersPage from './pages/FranchiseManageOffersPage';
-import EarningsPage from './pages/EarningsPage';
-import FranchiseReportsPage from './pages/FranchiseReportsPage';
-import FranchiseProfilePage from './pages/FranchiseProfilePage';
+const FranchisePanelPage = lazy(() => import('./pages/FranchisePanelPage'));
+const FranchiseRegisterBusinessPage = lazy(() => import('./pages/FranchiseRegisterBusinessPage'));
+const FranchiseManageOffersPage = lazy(() => import('./pages/FranchiseManageOffersPage'));
+const EarningsPage = lazy(() => import('./pages/EarningsPage'));
+const FranchiseReportsPage = lazy(() => import('./pages/FranchiseReportsPage'));
+const FranchiseProfilePage = lazy(() => import('./pages/FranchiseProfilePage'));
 
 // Profile Sub-Pages
 import MyOffersPage from './pages/MyOffersPage';
@@ -192,13 +192,14 @@ function AppLayout() {
 
       {/* Dynamic Splash Screen on Website Entry */}
       {showEntrySplash && (
-        <SplashScreenOverlay onFinished={handleSplashFinish} duration={2600} />
+        <SplashScreenOverlay onFinished={handleSplashFinish} duration={1200} />
       )}
 
       {/* Main Viewport Container */}
       <div className={`phone-viewport-container ${deviceFrame ? 'framed-mode' : ''}`}>
         {!isSplashRoute && <MobileStatusBar />}
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'static' }}>
+          <Suspense fallback={<div style={{ padding: '48px 20px', textAlign: 'center', color: '#ffd700', fontWeight: '800' }}>Loading...</div>}>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<SplashScreen />} />
@@ -255,6 +256,7 @@ function AppLayout() {
 
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
+          </Suspense>
         </main>
 
         {/* Dedicated Bottom Navigations based on Portal (shown only when authenticated and not on splash/auth) */}

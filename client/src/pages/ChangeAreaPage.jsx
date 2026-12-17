@@ -1,13 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
-import { MapPin, Check, Search, Sparkles, Store, Building2, ChevronRight, X } from 'lucide-react';
+import { searchPlacesMapbox, reverseGeocodeMapbox } from '../utils/mapbox';
+import { MapPin, Check, Search, Sparkles, Store, Building2, ChevronRight, X, Crosshair } from 'lucide-react';
 
 export default function ChangeAreaPage() {
   const navigate = useNavigate();
-  const { selectedCity, setSelectedCity, offers, showToast } = useApp();
+  const { selectedCity, setSelectedCity, setUserLocation, offers, showToast } = useApp();
   const [citySearch, setCitySearch] = useState('');
+  const [mapboxResults, setMapboxResults] = useState([]);
+  const [searchingMapbox, setSearchingMapbox] = useState(false);
+  const [detectingGps, setDetectingGps] = useState(false);
+
+  useEffect(() => {
+    const q = citySearch.trim();
+    if (q.length < 2) {
+      setMapboxResults([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearchingMapbox(true);
+      const features = await searchPlacesMapbox(q);
+      if (active) {
+        setMapboxResults(features || []);
+        setSearchingMapbox(false);
+      }
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [citySearch]);
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('GPS location is not supported on this device.', 'error');
+      return;
+    }
+    setDetectingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        if (typeof setUserLocation === 'function') {
+          setUserLocation({ lat, lng });
+        }
+        const placeName = await reverseGeocodeMapbox(lat, lng);
+        const shortName = placeName
+          ? placeName.split(',').slice(0, 2).join(',').trim()
+          : `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+        setSelectedCity(shortName);
+        setDetectingGps(false);
+        showToast(`Current location set to ${shortName} 📍`, 'success');
+        navigate('/home');
+      },
+      () => {
+        setDetectingGps(false);
+        showToast('Unable to get GPS location. Please allow location permission or search below.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   // Dynamically calculate live offer counts per city based on active offers in database
   const getCityDealCount = (cityName) => {
@@ -84,9 +139,12 @@ export default function ChangeAreaPage() {
     c.state.toLowerCase().includes(citySearch.toLowerCase())
   );
 
-  const handleSelectCity = (cityName) => {
+  const handleSelectCity = (cityName, coords = null) => {
+    if (coords && typeof setUserLocation === 'function') {
+      setUserLocation(coords);
+    }
     setSelectedCity(cityName);
-    showToast(`Active city changed to ${cityName} 📍`, 'success');
+    showToast(`Active location changed to ${cityName} 📍`, 'success');
     navigate('/home');
   };
 
@@ -134,9 +192,10 @@ export default function ChangeAreaPage() {
                 letterSpacing: '0.3px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px'
+                gap: '8px',
+                flexWrap: 'wrap'
               }}>
-                <span>Choose Your Active City</span>
+                <span>Choose Your Location</span>
                 <span style={{
                   fontSize: '11px',
                   fontWeight: '800',
@@ -150,25 +209,50 @@ export default function ChangeAreaPage() {
                 </span>
               </div>
               <div style={{ fontSize: '13px', color: '#c4c4cc', marginTop: '4px', lineHeight: '1.4' }}>
-                Explore live verified discounts, flash sales, and local franchise hubs near you
+                Detect your live GPS location or search any city, town, or neighborhood
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={detectingGps}
+            className="spring-btn"
+            style={{
+              background: 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)',
+              color: '#000',
+              border: 'none',
+              borderRadius: '14px',
+              padding: '11px 16px',
+              fontSize: '13px',
+              fontWeight: '900',
+              cursor: detectingGps ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '7px',
+              position: 'relative',
+              zIndex: 1
+            }}
+          >
+            <Crosshair size={16} />
+            <span>{detectingGps ? 'Detecting GPS...' : 'Use Current Location'}</span>
+          </button>
         </div>
 
-        {/* Search City Box */}
+        {/* Search City / Area Box */}
         <div style={{
           position: 'relative',
           display: 'flex',
           alignItems: 'center',
-          marginBottom: '20px'
+          marginBottom: mapboxResults.length > 0 || searchingMapbox ? '12px' : '20px'
         }}>
           <Search size={18} color="#ffd700" style={{ position: 'absolute', left: '16px', pointerEvents: 'none' }} />
           <input
             type="text"
             value={citySearch}
             onChange={(e) => setCitySearch(e.target.value)}
-            placeholder="Search city, area zone, or state (e.g. Hyderabad, Ameerpet)..."
+            placeholder="Search any area, town, or city (e.g. Nagarkurnool, Madhapur, Hyderabad)..."
             style={{
               width: '100%',
               backgroundColor: '#111116',
@@ -197,6 +281,53 @@ export default function ChangeAreaPage() {
             </button>
           )}
         </div>
+
+        {/* Live Mapbox Search Suggestions */}
+        {(searchingMapbox || mapboxResults.length > 0) && (
+          <div style={{
+            background: '#131318',
+            border: '1px solid rgba(255, 215, 0, 0.3)',
+            borderRadius: '16px',
+            padding: '8px',
+            marginBottom: '20px'
+          }}>
+            {searchingMapbox ? (
+              <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#9ca3af' }}>
+                Searching locations via Mapbox...
+              </div>
+            ) : (
+              mapboxResults.map((feat) => {
+                const shortTitle = feat.text || feat.place_name?.split(',')[0];
+                const [lng, lat] = feat.center || [];
+                return (
+                  <div
+                    key={feat.id}
+                    onClick={() => handleSelectCity(shortTitle, lat && lng ? { lat, lng } : null)}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      borderBottom: '1px solid rgba(255,255,255,0.05)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <MapPin size={15} color="#ffd700" style={{ flexShrink: 0 }} />
+                      <div>
+                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#fff' }}>{shortTitle}</div>
+                        <div style={{ fontSize: '11px', color: '#9ca3af' }}>{feat.place_name}</div>
+                      </div>
+                    </div>
+                    <ChevronRight size={15} color="#ffd700" />
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
 
         {/* City Cards List */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
