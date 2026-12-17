@@ -39,6 +39,12 @@ html, body {
   align-items: center;
 }
 
+html, body {
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
@@ -53,6 +59,14 @@ html, body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #ffd700;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Golden Gradients & Utilities */
@@ -649,8 +663,16 @@ html, body {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 12px max(calc(12px + env(safe-area-inset-bottom, 0px)), 18px);
   z-index: 1000;
+}
+
+.capacitor-app .app-header {
+  padding-top: max(calc(12px + env(safe-area-inset-top, 0px)), 24px) !important;
+}
+
+.capacitor-app .bottom-nav-bar {
+  padding-bottom: max(calc(12px + env(safe-area-inset-bottom, 0px)), 24px) !important;
 }
 
 @media (max-width: 767px) {

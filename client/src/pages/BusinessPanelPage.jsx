@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
 import api from '../services/api';
+import { openRazorpayCheckout } from '../utils/razorpayCheckout';
 import {
   Store,
   Upload,
@@ -50,8 +51,9 @@ export default function BusinessPanelPage() {
         return;
       }
 
+      const isNativeCap = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.NativeRazorpay);
       // Check if running in test simulation mode (e.g. before user pastes keys in .env)
-      if (orderRes.isSimulated || !window.Razorpay || orderRes.keyId === 'rzp_test_placeholder') {
+      if (orderRes.isSimulated || (!isNativeCap && !window.Razorpay) || orderRes.keyId === 'rzp_test_placeholder') {
         setTimeout(async () => {
           await api.verifyPayment({
             razorpay_order_id: orderRes.orderId,
@@ -66,16 +68,26 @@ export default function BusinessPanelPage() {
         return;
       }
 
-      // 2. Launch Official Razorpay Modal
-      const options = {
-        key: orderRes.keyId,
-        amount: orderRes.amount,
-        currency: orderRes.currency,
-        name: 'Offers NOW',
-        description: '₹499/mo Merchant Growth Pass',
-        image: '/src/assets/logo.png',
-        order_id: orderRes.orderId,
-        handler: async function (response) {
+      // 2. Launch Razorpay Checkout (Native Android SDK in Capacitor, Web Modal in browser)
+      await openRazorpayCheckout({
+        options: {
+          key: orderRes.keyId,
+          amount: orderRes.amount,
+          currency: orderRes.currency,
+          name: 'Offers NOW',
+          description: '₹499/mo Merchant Growth Pass',
+          image: '/src/assets/logo.png',
+          order_id: orderRes.orderId,
+          prefill: {
+            name: user?.name || 'Store Merchant',
+            email: user?.email || '',
+            contact: user?.phone || ''
+          },
+          theme: {
+            color: '#ffd700'
+          }
+        },
+        onSuccess: async (response) => {
           try {
             const verifyRes = await api.verifyPayment({
               razorpay_order_id: response.razorpay_order_id,
@@ -97,28 +109,15 @@ export default function BusinessPanelPage() {
             showToast('Payment verification error: ' + err.message, 'error');
           }
         },
-        prefill: {
-          name: user?.name || 'Store Merchant',
-          email: user?.email || '',
-          contact: user?.phone || ''
+        onFailure: (message) => {
+          setIsProcessingPayment(false);
+          showToast(message || 'Payment Failed', 'error');
         },
-        theme: {
-          color: '#ffd700'
-        },
-        modal: {
-          ondismiss: function () {
-            setIsProcessingPayment(false);
-            showToast('Payment cancelled.', 'info');
-          }
+        onDismiss: () => {
+          setIsProcessingPayment(false);
+          showToast('Payment cancelled.', 'info');
         }
-      };
-
-      const razorpayInstance = new window.Razorpay(options);
-      razorpayInstance.on('payment.failed', function (response) {
-        setIsProcessingPayment(false);
-        showToast(response.error.description || 'Payment Failed', 'error');
       });
-      razorpayInstance.open();
     } catch (err) {
       console.error('Razorpay checkout error:', err);
       setIsProcessingPayment(false);

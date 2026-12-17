@@ -28,7 +28,7 @@ export default function Header({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '8px 16px 10px'
+          padding: 'calc(10px + env(safe-area-inset-top, 0px)) 16px 10px'
         }}
       >
         {/* Left Action: Back button OR Hamburger Menu Trigger */}
@@ -119,13 +119,23 @@ export default function Header({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {showShare && (
             <button
-              onClick={() => {
-                if (navigator.share) {
-                  navigator.share({ title: 'Offers NOW', text: 'Check out this deal!', url: window.location.href });
-                } else {
-                  navigator.clipboard?.writeText(window.location.href);
-                  showToast('Deal link copied to clipboard!');
+              onClick={async () => {
+                const shareData = { title: 'Offers NOW', text: 'Check out this deal!', url: window.location.href };
+                const capShare = window.Capacitor?.Plugins?.Share;
+                try {
+                  if (capShare?.share) {
+                    await capShare.share(shareData);
+                    return;
+                  }
+                  if (navigator.share) {
+                    await navigator.share(shareData);
+                    return;
+                  }
+                } catch {
+                  // Fall back to clipboard if share sheet is dismissed or unsupported
                 }
+                navigator.clipboard?.writeText(window.location.href);
+                showToast('Deal link copied to clipboard!');
               }}
               style={{
                 background: 'rgba(255, 215, 0, 0.1)',

@@ -155,7 +155,7 @@ export default function SideDrawer({ isOpen, onClose }) {
         {/* Drawer Header */}
         <div>
           <div style={{
-            padding: '20px 18px 16px',
+            padding: 'calc(20px + env(safe-area-inset-top, 0px)) 18px 16px',
             borderBottom: '1px solid rgba(255, 215, 0, 0.2)',
             background: 'radial-gradient(circle at 0% 0%, rgba(255,215,0,0.18) 0%, transparent 80%)',
             display: 'flex',
@@ -282,7 +282,7 @@ export default function SideDrawer({ isOpen, onClose }) {
         </div>
 
         {/* Drawer Footer Actions */}
-        <div style={{ padding: '14px 16px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div style={{ padding: '14px 16px calc(30px + env(safe-area-inset-bottom, 16px))', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
           <button
             onClick={() => {
               logout();

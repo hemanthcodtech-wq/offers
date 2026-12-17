@@ -191,6 +191,8 @@ export default function HomePage() {
             onClick={() => navigate('/subscribe')}
             className="spring-card"
             style={{
+              marginTop: '14px',
+              marginBottom: '6px',
               background: 'linear-gradient(135deg, #221c08 0%, #15151a 100%)',
               border: '1.5px solid #d4af37',
               borderRadius: '18px',
@@ -276,7 +278,7 @@ export default function HomePage() {
           </div>
 
           {/* Category Chips Bar */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', overflowX: 'auto', paddingBottom: '4px' }}>
+          <div className="hide-scrollbar" style={{ display: 'flex', gap: '8px', marginBottom: '18px', overflowX: 'auto', paddingBottom: '4px' }}>
             {categories.map((cat) => (
               <button
                 key={cat}

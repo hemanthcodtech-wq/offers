@@ -1,0 +1,24 @@
+{
+  "appId": "com.offersnow.app",
+  "appName": "Offers NOW",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "path": "android",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#0c0c0e",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "backgroundColor": "#0c0c0e",
+      "style": "DARK"
+    }
+  }
+}

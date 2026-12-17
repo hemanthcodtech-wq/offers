@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import MobileStatusBar from './components/MobileStatusBar';
 import DesktopNavbar from './components/DesktopNavbar';
@@ -88,7 +88,40 @@ function ProtectedRoute({ children, allowedRoles, requireBusinessPaid = false, r
 
 function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { deviceFrame, isAuthenticated } = useApp();
+
+  // Configure Capacitor native WebView status bar & Android hardware back button
+  useEffect(() => {
+    const cap = window.Capacitor;
+    if (!cap?.isNativePlatform?.()) return;
+
+    document.documentElement.classList.add('capacitor-app');
+
+    const statusBar = cap.Plugins?.StatusBar;
+    if (statusBar) {
+      statusBar.setOverlaysWebView?.({ overlay: false }).catch(() => {});
+      statusBar.setBackgroundColor?.({ color: '#0c0c0e' }).catch(() => {});
+      statusBar.setStyle?.({ style: 'DARK' }).catch(() => {});
+    }
+
+    const capApp = cap.Plugins?.App;
+    let backListenerPromise;
+    if (capApp?.addListener) {
+      backListenerPromise = capApp.addListener('backButton', () => {
+        const rootRoutes = ['/home', '/login', '/'];
+        if (rootRoutes.includes(window.location.pathname)) {
+          capApp.exitApp?.();
+        } else {
+          navigate(-1);
+        }
+      });
+    }
+
+    return () => {
+      backListenerPromise?.then?.((handle) => handle?.remove?.()).catch(() => {});
+    };
+  }, [navigate]);
 
   // Show entry splash screen overlay on first website visit
   const [showEntrySplash, setShowEntrySplash] = useState(() => {

@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import MapboxLocationPicker from '../components/MapboxLocationPicker';
 import { useApp } from '../context/AppContext';
 import api from '../services/api';
+import { openRazorpayCheckout } from '../utils/razorpayCheckout';
 import {
   Store,
   MapPin,
@@ -143,7 +144,8 @@ export default function FranchiseRegisterBusinessPage() {
         return;
       }
 
-      if (orderRes.isSimulated || !window.Razorpay || orderRes.keyId === 'rzp_test_placeholder') {
+      const isNativeCap = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.NativeRazorpay);
+      if (orderRes.isSimulated || (!isNativeCap && !window.Razorpay) || orderRes.keyId === 'rzp_test_placeholder') {
         setTimeout(async () => {
           await api.verifyPayment({
             razorpay_order_id: orderRes.orderId,
@@ -156,14 +158,22 @@ export default function FranchiseRegisterBusinessPage() {
         return;
       }
 
-      const options = {
-        key: orderRes.keyId,
-        amount: orderRes.amount,
-        currency: orderRes.currency,
-        name: 'Offers NOW',
-        description: `${planLabel} — ${shopName.trim()}`,
-        order_id: orderRes.orderId,
-        handler: async function (response) {
+      await openRazorpayCheckout({
+        options: {
+          key: orderRes.keyId,
+          amount: orderRes.amount,
+          currency: orderRes.currency,
+          name: 'Offers NOW',
+          description: `${planLabel} — ${shopName.trim()}`,
+          order_id: orderRes.orderId,
+          prefill: {
+            name: ownerName.trim(),
+            email: email.trim(),
+            contact: phone.trim()
+          },
+          theme: { color: '#ffd700' }
+        },
+        onSuccess: async (response) => {
           const verifyRes = await api.verifyPayment({
             razorpay_order_id: response.razorpay_order_id,
             razorpay_payment_id: response.razorpay_payment_id,
@@ -177,22 +187,15 @@ export default function FranchiseRegisterBusinessPage() {
             showToast(verifyRes.message || 'Payment verification failed', 'error');
           }
         },
-        prefill: {
-          name: ownerName.trim(),
-          email: email.trim(),
-          contact: phone.trim()
+        onFailure: (message) => {
+          setIsSubmitting(false);
+          showToast(message || 'Payment Failed', 'error');
         },
-        theme: { color: '#ffd700' },
-        modal: {
-          ondismiss: () => {
-            setIsSubmitting(false);
-            showToast('Payment cancelled', 'info');
-          }
+        onDismiss: () => {
+          setIsSubmitting(false);
+          showToast('Payment cancelled', 'info');
         }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.open();
+      });
     } catch (err) {
       setIsSubmitting(false);
       showToast('Payment error: ' + err.message, 'error');

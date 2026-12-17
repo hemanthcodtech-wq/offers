@@ -255,15 +255,6 @@ export default function DesktopNavbar() {
             <Crown size={13} color="#ffd700" />
             <span>Franchise</span>
           </button>
-
-          <button
-            onClick={() => navigate('/admin')}
-            className={`desktop-portal-badge ${isAdmin ? 'active-badge' : ''}`}
-            title="Admin Command Hub"
-          >
-            <ShieldAlert size={13} color="#ff3b30" />
-            <span>Admin</span>
-          </button>
         </div>
 
         {/* 6. Notifications Bell */}
