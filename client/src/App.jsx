@@ -126,6 +126,38 @@ function AppLayout() {
     };
   }, [navigate]);
 
+  // Hide fixed bottom navbar while typing on mobile/Capacitor so it never floats over the keyboard
+  useEffect(() => {
+    let blurTimer;
+    const isInputEl = (el) => {
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
+    const handleFocusIn = (e) => {
+      if (isInputEl(e.target)) {
+        clearTimeout(blurTimer);
+        document.documentElement.classList.add('keyboard-open');
+      }
+    };
+    const handleFocusOut = () => {
+      clearTimeout(blurTimer);
+      blurTimer = setTimeout(() => {
+        if (!isInputEl(document.activeElement)) {
+          document.documentElement.classList.remove('keyboard-open');
+        }
+      }, 120);
+    };
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+    return () => {
+      clearTimeout(blurTimer);
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
+      document.documentElement.classList.remove('keyboard-open');
+    };
+  }, []);
+
   // Show entry splash screen overlay on first website visit
   const [showEntrySplash, setShowEntrySplash] = useState(() => {
     const hasSeenSplash = sessionStorage.getItem('offers_now_splash_seen');

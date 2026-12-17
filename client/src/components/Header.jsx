@@ -82,7 +82,7 @@ export default function Header({
                     color: '#ffffff',
                     lineHeight: '1.1'
                   }}>
-                    Offers <span className="shimmer-gold" style={{ display: 'inline-block' }}>NOW</span>
+                    Offers <span className="shimmer-gold" style={{ display: 'inline-block', paddingRight: '6px' }}>NOW</span>
                   </div>
                   <div
                     style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px', cursor: 'pointer' }}

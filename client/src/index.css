@@ -43,6 +43,7 @@ html, body {
   overscroll-behavior-y: contain;
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
+  touch-action: pan-y;
 }
 
 /* Custom Scrollbars */
@@ -668,11 +669,20 @@ html, body {
 }
 
 .capacitor-app .app-header {
-  padding-top: max(calc(12px + env(safe-area-inset-top, 0px)), 24px) !important;
+  padding-top: max(calc(12px + env(safe-area-inset-top, 0px)), 34px) !important;
 }
 
 .capacitor-app .bottom-nav-bar {
   padding-bottom: max(calc(12px + env(safe-area-inset-bottom, 0px)), 24px) !important;
+}
+
+.capacitor-app .auth-page-shell {
+  padding-top: max(46px, env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: max(54px, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.keyboard-open .bottom-nav-bar {
+  display: none !important;
 }
 
 @media (max-width: 767px) {

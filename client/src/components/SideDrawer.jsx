@@ -166,7 +166,7 @@ export default function SideDrawer({ isOpen, onClose }) {
               <AppLogo size={42} />
               <div>
                 <div style={{ fontSize: '18px', fontWeight: '950', fontStyle: 'italic', color: '#fff' }}>
-                  Offers <span style={{ color: '#ffd700' }}>NOW</span>
+                  Offers <span style={{ color: '#ffd700', paddingRight: '4px' }}>NOW</span>
                 </div>
                 <div style={{ fontSize: '11px', color: '#ffd700', fontWeight: '700' }}>
                   {currentModeTitle}
