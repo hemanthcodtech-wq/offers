@@ -22,7 +22,7 @@ import {
 export default function DesktopNavbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { selectedCity, setSelectedCity, searchQuery, setSearchQuery, showToast, user } = useApp();
+  const { selectedCity, setSelectedCity, searchQuery, setSearchQuery, showToast, user, isAuthenticated, logout } = useApp();
   const [cityOpen, setCityOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -257,168 +257,190 @@ export default function DesktopNavbar() {
           </button>
         </div>
 
-        {/* 6. Notifications Bell */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-          <button
-            onClick={() => navigate('/profile/notifications')}
-            className="spring-btn"
-            title="Notifications"
-            style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 215, 0, 0.28)',
-              color: '#ffd700',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-          >
-            <span className="bell-sway" style={{ display: 'inline-flex' }}>
-              <Bell size={15} />
-            </span>
-          </button>
-          <span className="pulse-badge" style={{
-            position: 'absolute',
-            top: '1px',
-            right: '1px',
-            width: '7px',
-            height: '7px',
-            backgroundColor: '#ff3b30',
-            borderRadius: '50%',
-            pointerEvents: 'none'
-          }} />
-        </div>
-
-        {/* 7. Profile Avatar */}
-        <div ref={profileDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
-          <div
-            onClick={() => setProfileOpen(!profileOpen)}
-            className="spring-btn"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: profileOpen ? 'rgba(255, 215, 0, 0.15)' : '#18181d',
-              border: profileOpen ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.4)',
-              borderRadius: '22px',
-              padding: '3px 10px 3px 5px',
-              cursor: 'pointer'
-            }}
-          >
-            <div style={{
-              width: '26px',
-              height: '26px',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)',
-              color: '#000000',
-              fontWeight: '950',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '11px'
-            }}>
-              {user?.name?.[0] || 'R'}
-            </div>
-            <span style={{ fontSize: '12px', fontWeight: '800', color: '#ffffff', whiteSpace: 'nowrap' }}>
-              {user?.name?.split(' ')[0] || 'Ramesh'}
-            </span>
-            <ChevronDown size={12} color="#ffd700" />
-          </div>
-
-          {profileOpen && (
-            <div
-              style={{
+        {/* 6. Notifications Bell & 7. Profile Avatar (only when authenticated) */}
+        {isAuthenticated ? (
+          <>
+            <div style={{ position: 'relative', flexShrink: 0 }}>
+              <button
+                onClick={() => navigate('/profile/notifications')}
+                className="spring-btn"
+                title="Notifications"
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 215, 0, 0.28)',
+                  color: '#ffd700',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }}
+              >
+                <span className="bell-sway" style={{ display: 'inline-flex' }}>
+                  <Bell size={15} />
+                </span>
+              </button>
+              <span className="pulse-badge" style={{
                 position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                background: 'rgba(18, 18, 22, 0.98)',
-                backdropFilter: 'blur(20px)',
-                border: '1.5px solid #ffd700',
-                borderRadius: '14px',
-                padding: '8px',
-                minWidth: '200px',
-                boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85), 0 0 15px rgba(255, 215, 0, 0.2)',
-                zIndex: 1000
-              }}
-            >
-              <div style={{ padding: '6px 8px 8px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                <div style={{ fontSize: '13px', fontWeight: '900', color: '#ffffff' }}>
-                  {user?.name || 'Ramesh Kumar'}
+                top: '1px',
+                right: '1px',
+                width: '7px',
+                height: '7px',
+                backgroundColor: '#ff3b30',
+                borderRadius: '50%',
+                pointerEvents: 'none'
+              }} />
+            </div>
+
+            <div ref={profileDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
+              <div
+                onClick={() => setProfileOpen(!profileOpen)}
+                className="spring-btn"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: profileOpen ? 'rgba(255, 215, 0, 0.15)' : '#18181d',
+                  border: profileOpen ? '1.5px solid #ffd700' : '1.5px solid rgba(255, 215, 0, 0.4)',
+                  borderRadius: '22px',
+                  padding: '3px 10px 3px 5px',
+                  cursor: 'pointer'
+                }}
+              >
+                <div style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)',
+                  color: '#000000',
+                  fontWeight: '950',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '11px'
+                }}>
+                  {user?.name?.[0] || 'U'}
                 </div>
-                <div style={{ fontSize: '10px', color: '#ffd700', fontWeight: '700' }}>
-                  VIP Pass Member
-                </div>
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#ffffff', whiteSpace: 'nowrap' }}>
+                  {user?.name?.split(' ')[0] || 'Account'}
+                </span>
+                <ChevronDown size={12} color="#ffd700" />
               </div>
 
-              <div style={{ padding: '4px 0' }}>
-                {[
-                  { label: 'My Saved Coupons', icon: Tag, path: '/profile/saved-offers' },
-                  { label: 'VIP Membership (₹9)', icon: Sparkles, path: '/subscribe' },
-                  { label: 'Account Settings', icon: User, path: '/profile' }
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.label}
-                      onClick={() => {
-                        setProfileOpen(false);
-                        navigate(item.path);
-                      }}
-                      style={{
-                        padding: '7px 8px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        color: '#e0e0e0',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        cursor: 'pointer'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(255, 215, 0, 0.12)';
-                        e.currentTarget.style.color = '#ffd700';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'transparent';
-                        e.currentTarget.style.color = '#e0e0e0';
-                      }}
-                    >
-                      <Icon size={13} color="#ffd700" />
-                      <span>{item.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '4px' }}>
+              {profileOpen && (
                 <div
-                  onClick={() => {
-                    setProfileOpen(false);
-                    navigate('/login');
-                    showToast('Logged out successfully');
-                  }}
                   style={{
-                    padding: '6px 8px',
-                    borderRadius: '6px',
-                    fontSize: '11px',
-                    color: '#ff4d4f',
-                    fontWeight: '700',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    background: 'rgba(18, 18, 22, 0.98)',
+                    backdropFilter: 'blur(20px)',
+                    border: '1.5px solid #ffd700',
+                    borderRadius: '14px',
+                    padding: '8px',
+                    minWidth: '200px',
+                    boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85), 0 0 15px rgba(255, 215, 0, 0.2)',
+                    zIndex: 1000
                   }}
                 >
-                  <LogOut size={12} />
-                  <span>Log Out</span>
+                  <div style={{ padding: '6px 8px 8px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ fontSize: '13px', fontWeight: '900', color: '#ffffff' }}>
+                      {user?.name || 'Account'}
+                    </div>
+                    <div style={{ fontSize: '10px', color: '#ffd700', fontWeight: '700' }}>
+                      {user?.plan || 'Member'}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '4px 0' }}>
+                    {[
+                      { label: 'My Saved Coupons', icon: Tag, path: '/profile/saved-offers' },
+                      { label: 'VIP Membership (₹9)', icon: Sparkles, path: '/subscribe' },
+                      { label: 'Account Settings', icon: User, path: '/profile' }
+                    ].map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div
+                          key={item.label}
+                          onClick={() => {
+                            setProfileOpen(false);
+                            navigate(item.path);
+                          }}
+                          style={{
+                            padding: '7px 8px',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            color: '#e0e0e0',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            cursor: 'pointer'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'rgba(255, 215, 0, 0.12)';
+                            e.currentTarget.style.color = '#ffd700';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'transparent';
+                            e.currentTarget.style.color = '#e0e0e0';
+                          }}
+                        >
+                          <Icon size={13} color="#ffd700" />
+                          <span>{item.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '4px' }}>
+                    <div
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                        navigate('/login');
+                        showToast('Logged out successfully');
+                      }}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: '6px',
+                        fontSize: '11px',
+                        color: '#ff4d4f',
+                        fontWeight: '700',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <LogOut size={12} />
+                      <span>Log Out</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        ) : (
+          <button
+            onClick={() => navigate('/login')}
+            className="spring-btn"
+            style={{
+              background: 'linear-gradient(135deg, #ffd700 0%, #f5a623 100%)',
+              color: '#000000',
+              border: 'none',
+              borderRadius: '20px',
+              padding: '7px 14px',
+              fontSize: '12px',
+              fontWeight: '900',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+          >
+            Sign In
+          </button>
+        )}
       </div>
     </header>
   );

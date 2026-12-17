@@ -1,9 +1,6 @@
-import pg from 'pg';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-
-const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +12,9 @@ let sqlClient = null;
 const connectionString = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
 
 if (connectionString) {
+  const { default: pg } = await import('pg');
+  const { Pool } = pg;
+
   const isLocal =
     connectionString.includes('127.0.0.1') ||
     connectionString.includes('localhost') ||

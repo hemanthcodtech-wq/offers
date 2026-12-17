@@ -589,8 +589,14 @@ export const AppProvider = ({ children }) => {
 
   const logout = () => {
     setIsAuthenticated(false);
+    setUser(INITIAL_USER);
+    setBusinessPaid(false);
+    setFranchiseApproved(false);
     localStorage.removeItem('offers_now_auth');
     localStorage.removeItem('offers_now_token');
+    localStorage.removeItem('offers_now_user');
+    localStorage.removeItem('offers_now_business_paid');
+    localStorage.removeItem('offers_now_franchise_approved');
   };
 
   const switchToBusinessRole = async (businessData) => {
