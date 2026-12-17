@@ -11,6 +11,7 @@ import AdminBottomNav from './components/AdminBottomNav';
 import SplashScreenOverlay from './components/SplashScreenOverlay';
 import ToastContainer from './components/ToastContainer';
 import DownloadAppModal from './components/DownloadAppModal';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Core Pages
 import SplashScreen from './pages/SplashScreen';
@@ -199,6 +200,7 @@ function AppLayout() {
       <div className={`phone-viewport-container ${deviceFrame ? 'framed-mode' : ''}`}>
         {!isSplashRoute && <MobileStatusBar />}
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'static' }}>
+          <ErrorBoundary>
           <Suspense fallback={<div style={{ padding: '48px 20px', textAlign: 'center', color: '#ffd700', fontWeight: '800' }}>Loading...</div>}>
           <Routes>
             {/* Public Routes */}
@@ -257,6 +259,7 @@ function AppLayout() {
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
           </Suspense>
+          </ErrorBoundary>
         </main>
 
         {/* Dedicated Bottom Navigations based on Portal (shown only when authenticated and not on splash/auth) */}

@@ -453,7 +453,7 @@ export default function BusinessPanelPage() {
           Your Currently Active Deal
         </h3>
         
-        {isActuallyPaid ? (
+        {isActuallyPaid && myLiveOffer ? (
           <div
             style={{
               background: '#151518',
@@ -468,18 +468,18 @@ export default function BusinessPanelPage() {
             onClick={() => navigate('/offers/sri-sai-mobiles')}
           >
             <img
-              src={myLiveOffer.bannerImage}
-              alt={myLiveOffer.title}
+              src={myLiveOffer?.bannerImage || '/logo.png'}
+              alt={myLiveOffer?.title || 'Live Offer'}
               style={{ width: '80px', height: '80px', borderRadius: '12px', objectFit: 'cover' }}
             />
             <div style={{ flex: 1 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <h4 style={{ fontSize: '15px', fontWeight: '900', color: '#fff' }}>{myLiveOffer.title}</h4>
+                <h4 style={{ fontSize: '15px', fontWeight: '900', color: '#fff' }}>{myLiveOffer?.title}</h4>
                 <span style={{ backgroundColor: '#ffd700', color: '#000', fontSize: '10px', fontWeight: '900', padding: '2px 7px', borderRadius: '8px' }}>
-                  {myLiveOffer.discount}
+                  {myLiveOffer?.discount}
                 </span>
               </div>
-              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>{myLiveOffer.description}</p>
+              <p style={{ fontSize: '12px', color: '#a0a0a0', marginTop: '2px' }}>{myLiveOffer?.description}</p>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: '#22c55e', marginTop: '6px', fontWeight: '700' }}>
                 <span className="live-beacon" />
                 <span>Status: LIVE</span>
@@ -487,6 +487,26 @@ export default function BusinessPanelPage() {
                 <span style={{ color: '#ffd700' }}>12,410 Views</span>
               </div>
             </div>
+          </div>
+        ) : isActuallyPaid ? (
+          <div
+            style={{
+              background: '#151518',
+              border: '1.5px dashed rgba(255, 215, 0, 0.45)',
+              borderRadius: '18px',
+              padding: '20px',
+              textAlign: 'center',
+              marginBottom: '20px',
+              cursor: 'pointer'
+            }}
+            onClick={() => navigate('/business/post-offer')}
+          >
+            <h4 style={{ fontSize: '15px', fontWeight: '900', color: '#ffd700', marginBottom: '6px' }}>
+              No active offer yet — Post Your First Offer
+            </h4>
+            <p style={{ fontSize: '12px', color: '#a0a0a0', margin: 0 }}>
+              Your account is activated! Tap here to publish your first deal for local customers.
+            </p>
           </div>
         ) : (
           <div

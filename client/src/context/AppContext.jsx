@@ -419,8 +419,10 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    fetchLiveAdminData();
-  }, [user]);
+    if (isAuthenticated && user?.role === 'Admin') {
+      fetchLiveAdminData();
+    }
+  }, [isAuthenticated, user]);
 
   // Approval Queues for Admin (Loaded from persistent storage & Neon DB)
   const [shopRequests, setShopRequests] = useState(() => {
@@ -466,8 +468,10 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    fetchLiveAdminRequests();
-  }, []);
+    if (isAuthenticated && user?.role === 'Admin') {
+      fetchLiveAdminRequests();
+    }
+  }, [isAuthenticated, user]);
 
   useEffect(() => {
     try {
