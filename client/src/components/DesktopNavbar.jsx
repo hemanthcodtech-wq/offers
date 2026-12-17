@@ -16,7 +16,8 @@ import {
   Tag,
   X,
   CheckCircle2,
-  LogOut
+  LogOut,
+  Home
 } from 'lucide-react';
 
 export default function DesktopNavbar() {
