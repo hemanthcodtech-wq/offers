@@ -69,6 +69,9 @@ function ProtectedRoute({ children, allowedRoles, requireBusinessPaid = false, r
   }
 
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+    if (location.pathname.startsWith('/admin')) {
+      return <Navigate to="/login" state={{ from: location }} replace />;
+    }
     return <Navigate to="/home" replace />;
   }
 
