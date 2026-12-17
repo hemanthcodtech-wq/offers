@@ -61,7 +61,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     service: 'Offers NOW Hyperlocal Backend',
-    database: isDbConnected() ? 'Neon Postgres (Connected)' : 'Fallback Mock-Store (Ready for NEON_DATABASE_URL)',
+    database: isDbConnected() ? 'PostgreSQL (Connected)' : 'Fallback Mock-Store (Ready for DATABASE_URL)',
     endpoints: {
       auth: {
         sendOtp: 'POST /api/auth/send-otp',

@@ -88,6 +88,15 @@ export async function initDb() {
       );
     `;
 
+    // Ensure engagement & franchise columns exist on offers table
+    try {
+      await sql`ALTER TABLE offers ADD COLUMN IF NOT EXISTS views_count INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE offers ADD COLUMN IF NOT EXISTS calls_count INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE offers ADD COLUMN IF NOT EXISTS maps_count INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE offers ADD COLUMN IF NOT EXISTS qr_claims_count INTEGER DEFAULT 0`;
+      await sql`ALTER TABLE offers ADD COLUMN IF NOT EXISTS added_by_franchise VARCHAR(255)`;
+    } catch (colErr) {}
+
     // 4. Franchises Table
     await sql`
       CREATE TABLE IF NOT EXISTS franchises (
