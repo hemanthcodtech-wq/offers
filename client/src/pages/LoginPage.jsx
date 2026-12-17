@@ -28,9 +28,12 @@ export default function LoginPage() {
   const location = useLocation();
   const { loginWithCredentials, showToast } = useApp();
 
+  const fromPath = location.state?.from?.pathname;
+  const isAdminDirectEntry = Boolean(fromPath && fromPath.startsWith('/admin'));
+
   // Screen Step: 'select_role' | 'enter_credentials'
-  const [step, setStep] = useState('select_role');
-  const [selectedRole, setSelectedRole] = useState('User');
+  const [step, setStep] = useState(() => (isAdminDirectEntry ? 'enter_credentials' : 'select_role'));
+  const [selectedRole, setSelectedRole] = useState(() => (isAdminDirectEntry ? 'Admin' : 'User'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -46,14 +49,12 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState('');
 
-  const fromPath = location.state?.from?.pathname;
-
-  // Preset demo credentials helper per role
+  // Preset demo credentials helper per role (Admin is never pre-filled)
   const handleSelectRole = (role) => {
     setSelectedRole(role);
     if (role === 'Admin') {
-      setEmail('admin@offersnow.in');
-      setPassword('admin123');
+      setEmail('');
+      setPassword('');
     } else if (role === 'Business') {
       setEmail('suresh@srisaipmobiles.in');
       setPassword('shop123');
@@ -105,11 +106,11 @@ export default function LoginPage() {
           navigate('/home');
         }
       } else {
-        // Fallback for preset default passwords
-        if (password === 'admin123' || password === 'shop123' || password === 'franchise123' || password === 'user123') {
+        // Fallback for non-admin demo passwords only
+        if (selectedRole !== 'Admin' && (password === 'shop123' || password === 'franchise123' || password === 'user123')) {
           loginWithCredentials(email, password, selectedRole);
           showToast(`Logged in as ${selectedRole}`, 'success');
-          navigate(selectedRole === 'Admin' ? '/admin' : selectedRole === 'Business' ? '/business' : selectedRole === 'Area Franchise' ? '/franchise' : '/home');
+          navigate(selectedRole === 'Business' ? '/business' : selectedRole === 'Area Franchise' ? '/franchise' : '/home');
         } else {
           setError(res.message || 'Invalid credentials. Please check your email and password.');
           showToast(res.message || 'Authentication failed', 'error');
@@ -373,43 +374,6 @@ export default function LoginPage() {
                 </div>
               </div>
               <ArrowRight size={18} color="#ffd700" />
-            </div>
-
-            {/* Role 4: Master Super Admin */}
-            <div
-              onClick={() => handleSelectRole('Admin')}
-              className="spring-card"
-              style={{
-                background: 'linear-gradient(90deg, #280c0c 0%, #1a0e0e 100%)',
-                border: '1.8px solid #ef4444',
-                borderRadius: '18px',
-                padding: '14px 18px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                boxShadow: '0 4px 18px rgba(239, 68, 68, 0.35)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '50%',
-                  backgroundColor: '#ef4444',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 0 12px rgba(239, 68, 68, 0.7)'
-                }}>
-                  <ShieldAlert size={22} color="#ffffff" strokeWidth={2.5} />
-                </div>
-                <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: '16px', fontWeight: '950', color: '#ef4444' }}>Master Super Admin</div>
-                  <div style={{ fontSize: '11px', color: '#fca5a5', marginTop: '2px' }}>Control Users, Shops & Franchises</div>
-                </div>
-              </div>
-              <ArrowRight size={18} color="#ef4444" />
             </div>
 
             {/* Divider OR */}

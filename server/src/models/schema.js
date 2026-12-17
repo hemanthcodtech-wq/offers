@@ -1,4 +1,5 @@
 
+import bcrypt from 'bcryptjs';
 import { sql, isDbConnected } from '../config/db.js';
 
 export async function initDb() {
@@ -19,6 +20,14 @@ export async function initDb() {
         password_hash TEXT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+    `;
+
+    // Ensure primary Admin account exists in DB without overwriting password resets
+    const defaultAdminHash = await bcrypt.hash('Devi@2000', 10);
+    await sql`
+      INSERT INTO users (id, name, email, phone, role, city, plan, status, password_hash)
+      VALUES ('admin-1', 'Admin Master', 'devithanyann@gmail.com', '+91 99999 00000', 'Admin', 'Hyderabad', 'Enterprise Admin', 'Active', ${defaultAdminHash})
+      ON CONFLICT (email) DO NOTHING;
     `;
 
     // 2. Merchants Table
@@ -122,20 +131,6 @@ export async function initDb() {
         target_role VARCHAR(64) DEFAULT 'All', -- 'All' | 'User' | 'Business' | 'Area Franchise'
         unread BOOLEAN DEFAULT TRUE,
         offer_id VARCHAR(64),
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-    `;
-
-    // 7. Transactions / Payouts Table
-    await sql`
-      CREATE TABLE IF NOT EXISTS transactions (
-        id VARCHAR(64) PRIMARY KEY,
-        title VARCHAR(255) NOT NULL,
-        type VARCHAR(64) NOT NULL, -- 'Merchant Subscription' | 'User Pass' | 'Franchise Payout' | 'Franchise Fee'
-        amount NUMERIC(12, 2) NOT NULL,
-        status VARCHAR(32) DEFAULT 'Completed', -- 'Completed' | 'Pending' | 'Disbursed'
-        recipient VARCHAR(255),
-        details JSONB DEFAULT '{}'::jsonb,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
     `;

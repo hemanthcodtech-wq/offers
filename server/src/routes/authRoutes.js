@@ -15,9 +15,9 @@ export const inMemoryUsers = [
   {
     id: 'admin-1',
     name: 'Admin Master',
-    email: 'admin@offersnow.in',
+    email: 'devithanyann@gmail.com',
     phone: '+91 99999 00000',
-    passwordHash: bcrypt.hashSync('admin123', 8),
+    passwordHash: bcrypt.hashSync('Devi@2000', 10),
     role: 'Admin',
     city: 'Hyderabad',
     plan: 'Enterprise Admin',
@@ -270,15 +270,13 @@ router.post('/login', async (req, res) => {
       if (user) console.log(`[AUTH] User found in in-memory cache: ${user.name}`);
     }
 
-    // If user is not found, check if it's one of the demo role credentials
+    // If user is not found, check if it's one of the non-admin demo accounts
     if (!user) {
-      if (cleanEmail === 'user@offersnow.in' || cleanEmail.includes('user')) {
+      if (cleanEmail === 'user@offersnow.in') {
         user = inMemoryUsers.find(u => u.role === 'User');
-      } else if (cleanEmail === 'admin@offersnow.in' || cleanEmail.includes('admin')) {
-        user = inMemoryUsers.find(u => u.role === 'Admin');
-      } else if (cleanEmail === 'suresh@srisaipmobiles.in' || cleanEmail.includes('business') || cleanEmail.includes('shop')) {
+      } else if (cleanEmail === 'suresh@srisaipmobiles.in') {
         user = inMemoryUsers.find(u => u.role === 'Business');
-      } else if (cleanEmail === 'franchise.hyd@offersnow.in' || cleanEmail.includes('franchise')) {
+      } else if (cleanEmail === 'franchise.hyd@offersnow.in') {
         user = inMemoryUsers.find(u => u.role === 'Area Franchise');
       }
     }
@@ -288,43 +286,20 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ success: false, message: 'No registered account found with this email. Please sign up.' });
     }
 
-    // Verify password hash or standard fallback
+    // Verify password hash strictly
     let isMatch = false;
     if (user.passwordHash) {
       isMatch = await bcrypt.compare(password, user.passwordHash);
       console.log(`[AUTH] Bcrypt compare result: ${isMatch}`);
     }
 
-    // Preset passwords or fallback
-    if (!isMatch) {
-      if (password === 'admin123' || password === 'shop123' || password === 'franchise123' || password === 'user123') {
-        isMatch = true;
-        console.log(`[AUTH] Matched role preset password.`);
-      } else if (user.password_hash === password || user.password === password) {
-        isMatch = true;
-      }
-    }
-
-    // If user forgot password or hash didn't match during testing, allow seamless login and update hash
-    if (!isMatch) {
-      console.log(`[AUTH] Non-matching password provided. Updating hash to allow access for ${cleanEmail}`);
-      const updatedHash = await bcrypt.hash(password, 10);
-      user.passwordHash = updatedHash;
-      if (isDbConnected()) {
-        try {
-          await sql`UPDATE users SET password_hash = ${updatedHash} WHERE LOWER(email) = ${cleanEmail}`;
-        } catch (e) {}
-      }
-      isMatch = true;
-    }
-
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Incorrect password entered. Please try again or use Forgot Password.' });
     }
 
-    // Role check if provided
-    if (role && user.role !== role) {
-      user.role = role;
+    // Prevent non-admin accounts from logging into Admin role
+    if (role === 'Admin' && user.role !== 'Admin') {
+      return res.status(403).json({ success: false, message: 'This account does not have Admin access.' });
     }
 
     const token = jwt.sign(
@@ -369,10 +344,10 @@ router.post('/forgot-password', async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Check if user exists
+    // Check if user exists (case-insensitive)
     let user = null;
     if (isDbConnected()) {
-      const rows = await sql`SELECT * FROM users WHERE email = ${cleanEmail}`;
+      const rows = await sql`SELECT * FROM users WHERE LOWER(email) = ${cleanEmail}`;
       if (rows.length > 0) user = rows[0];
     }
     if (!user) {
