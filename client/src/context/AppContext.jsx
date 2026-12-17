@@ -25,6 +25,15 @@ export const AppProvider = ({ children }) => {
   });
 
   const [businessPaid, setBusinessPaid] = useState(() => {
+    try {
+      const savedUser = localStorage.getItem('offers_now_user');
+      if (savedUser) {
+        const u = JSON.parse(savedUser);
+        if (u?.plan?.includes('499') || u?.plan?.includes('Merchant Pass') || u?.role === 'Admin') {
+          return true;
+        }
+      }
+    } catch (e) {}
     const saved = localStorage.getItem('offers_now_business_paid');
     return saved === 'true'; // Default is UNPAID (locked) until payment is completed
   });
@@ -54,6 +63,10 @@ export const AppProvider = ({ children }) => {
           if (res && res.success && res.user) {
             setUser(res.user);
             localStorage.setItem('offers_now_user', JSON.stringify(res.user));
+            if (res.user.plan?.includes('499') || res.user.plan?.includes('Merchant Pass') || res.user.role === 'Admin') {
+              setBusinessPaid(true);
+              localStorage.setItem('offers_now_business_paid', 'true');
+            }
             if (res.user.role === 'Area Franchise' && (res.user.status === 'Active' || res.user.isApprovedFranchise)) {
               setFranchiseApproved(true);
               localStorage.setItem('offers_now_franchise_approved', 'true');
@@ -62,13 +75,19 @@ export const AppProvider = ({ children }) => {
           }
         }
 
-        // 2. Also check if the current user email has an approved franchise request in DB
+        // 2. Also check if the current user email has an approved payment or franchise request in DB
         const savedUser = localStorage.getItem('offers_now_user');
         const currentUser = savedUser ? JSON.parse(savedUser) : user;
         if (currentUser?.email) {
-          // If user email is approved in requests, automatically activate
-          const frcRes = await api.getAdminRequests('franchise');
-          // If no pending request found or approved in DB, check me or localStorage
+          const payRes = await api.getMyPaymentStatus(currentUser.email);
+          if (payRes?.success && payRes.data?.status === 'Approved') {
+            const p = payRes.data;
+            if (p.role === 'Business' || Number(p.amount) >= 499 || String(p.planType || '').toLowerCase().includes('merchant')) {
+              setBusinessPaid(true);
+              localStorage.setItem('offers_now_business_paid', 'true');
+            }
+          }
+
           if (currentUser.role === 'Area Franchise') {
             const approvedLocally = localStorage.getItem('offers_now_franchise_approved') === 'true';
             if (approvedLocally || currentUser.status === 'Active') {
