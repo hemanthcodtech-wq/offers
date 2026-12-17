@@ -701,21 +701,30 @@ router.post('/requests/action', async (req, res) => {
         RETURNING *
       `;
       
-      // 2. If approved, activate the corresponding user and allocate franchise/merchant
+      // 2. If approved, activate the corresponding user and persist entity
       if (action === 'approve' && updatedReq && updatedReq.length > 0) {
         const item = updatedReq[0];
         const payload = typeof item.payload === 'object' ? item.payload : JSON.parse(item.payload || '{}');
         const targetEmail = payload.email ? payload.email.trim().toLowerCase() : null;
         
-        if (targetEmail) {
-          if (item.type === 'franchise') {
+        if (item.type === 'franchise') {
+          if (targetEmail) {
             await sql`
               UPDATE users 
               SET status = 'Active', plan = 'Franchise Head (Active)' 
               WHERE LOWER(email) = ${targetEmail}
             `;
-            console.log(`[ADMIN ACTION] Activated Area Franchise user: ${targetEmail}`);
-            // Also ensure franchise entry exists in franchises table
+          }
+          const existingFrc = targetEmail
+            ? await sql`SELECT id FROM franchises WHERE LOWER(email) = ${targetEmail} LIMIT 1`
+            : [];
+          if (existingFrc.length > 0) {
+            await sql`
+              UPDATE franchises
+              SET status = 'Active', zone = ${payload.zone || 'Hyderabad Central Zone'}, city = ${payload.city || 'Hyderabad'}
+              WHERE id = ${existingFrc[0].id}
+            `;
+          } else {
             await sql`
               INSERT INTO franchises (id, zone, city, operator_name, phone, email, status, registered_stores, aadhaar, pan, bank_account, ifsc, bank_name)
               VALUES (
@@ -724,7 +733,7 @@ router.post('/requests/action', async (req, res) => {
                 ${payload.city || 'Hyderabad'},
                 ${payload.applicantName || 'Franchise Head'},
                 ${payload.phone || ''},
-                ${targetEmail},
+                ${targetEmail || ''},
                 'Active',
                 0,
                 ${payload.aadharNumber || ''},
@@ -733,29 +742,82 @@ router.post('/requests/action', async (req, res) => {
                 ${payload.ifscCode || ''},
                 ${payload.bankName || ''}
               )
-              ON CONFLICT (email) DO UPDATE 
-              SET status = 'Active', zone = EXCLUDED.zone, city = EXCLUDED.city
             `;
-          } else if (item.type === 'shop') {
+          }
+        } else if (item.type === 'shop') {
+          if (targetEmail) {
             await sql`
               UPDATE users 
               SET status = 'Active', plan = '₹499/mo Merchant Pass' 
               WHERE LOWER(email) = ${targetEmail}
             `;
-            console.log(`[ADMIN ACTION] Activated Merchant user: ${targetEmail}`);
           }
+          const existingMerchant = targetEmail
+            ? await sql`SELECT id FROM merchants WHERE LOWER(email) = ${targetEmail} LIMIT 1`
+            : [];
+          if (existingMerchant.length === 0) {
+            await sql`
+              INSERT INTO merchants (id, business_name, owner, phone, email, city, category, plan, status)
+              VALUES (
+                ${'mch-' + Date.now()},
+                ${payload.businessName || 'New Store'},
+                ${payload.owner || 'Owner'},
+                ${payload.phone || ''},
+                ${targetEmail || ''},
+                ${payload.city || 'Hyderabad'},
+                ${payload.category || 'General'},
+                ${payload.plan || '₹499/mo Merchant Pass'},
+                'Verified'
+              )
+            `;
+          } else {
+            await sql`UPDATE merchants SET status = 'Verified' WHERE id = ${existingMerchant[0].id}`;
+          }
+        } else if (item.type === 'offer') {
+          const offerId = `live-ofr-${Date.now()}`;
+          const discount = payload.discount?.includes('%') ? payload.discount : `${payload.discount || '30'}%`;
+          const badge = discount.includes('OFF') ? discount : `${discount} OFF`;
+          const banner = payload.bannerImage || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80';
+          await sql`
+            INSERT INTO offers (
+              id, title, tag, badge, discount, description, long_description,
+              category, distance, valid_till, phone, location, banner_image,
+              store_front_image, gallery, posted_by, posted_by_role, terms, status
+            ) VALUES (
+              ${offerId},
+              ${payload.shopName || payload.title || 'Special Deal'},
+              'Special Offer',
+              ${badge},
+              ${discount},
+              ${payload.title || payload.description || 'Exclusive Store Offer'},
+              ${payload.description || 'Exclusive retail discount.'},
+              ${payload.category || 'General'},
+              '0.8 km',
+              ${payload.validTill || '31 Dec 2026'},
+              ${payload.phone || ''},
+              ${(payload.city || 'Hyderabad') + ' City'},
+              ${banner},
+              ${banner},
+              ${JSON.stringify([banner])}::jsonb,
+              ${payload.shopName || payload.owner || 'business'},
+              'Business',
+              ${JSON.stringify(['Present offer in-store before billing'])}::jsonb,
+              'Approved'
+            )
+          `;
         }
       }
     }
+
+    const target = fallbackRequests.find(r => r.id === requestId);
+    if (target) {
+      target.status = newStatus;
+    }
+    res.json({ success: true, message: `Request marked as ${action}d` });
   } catch (err) {
     console.error('Error updating request status:', err.message);
+    res.status(500).json({ success: false, message: 'Database error: ' + err.message });
   }
-
-  const target = fallbackRequests.find(r => r.id === requestId);
-  if (target) {
-    target.status = newStatus;
-  }
-  res.json({ success: true, message: `Request marked as ${action}d` });
 });
 
 export default router;

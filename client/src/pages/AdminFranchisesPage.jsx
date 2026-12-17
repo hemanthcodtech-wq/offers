@@ -108,7 +108,7 @@ export default function AdminFranchisesPage() {
     f.city.toLowerCase().includes(query.toLowerCase())
   );
 
-  const handleCreateFranchise = (e) => {
+  const handleCreateFranchise = async (e) => {
     e.preventDefault();
     if (!zone.trim() || !operatorName.trim() || !phone.trim()) {
       showToast('Please fill zone name, franchise operator name, and phone', 'error');
@@ -136,30 +136,36 @@ export default function AdminFranchisesPage() {
       kycStatus: 'Verified'
     };
 
-    addFranchise({
-      ...frcPayload,
-      aadharNumber,
-      panNumber: panNumber.toUpperCase(),
-      ifscCode: ifscCode.toUpperCase()
-    });
-
     try {
-      api.postFranchise(frcPayload);
-    } catch (e) {}
+      const res = await api.postFranchise(frcPayload);
+      if (!res?.success) {
+        showToast(res?.message || 'Failed to save franchise to database', 'error');
+        return;
+      }
 
-    showToast(`Franchise Zone "${zone}" allocated to ${operatorName} with KYC verified!`);
-    setShowAddModal(false);
+      addFranchise({
+        ...frcPayload,
+        aadharNumber,
+        panNumber: panNumber.toUpperCase(),
+        ifscCode: ifscCode.toUpperCase()
+      });
 
-    // Reset Form
-    setZone('');
-    setOperatorName('');
-    setPhone('');
-    setEmail('');
-    setAadharNumber('');
-    setPanNumber('');
-    setBankAccount('');
-    setIfscCode('');
-    setBankName('');
+      showToast(`Franchise Zone "${zone}" allocated to ${operatorName} with KYC verified!`);
+      setShowAddModal(false);
+
+      // Reset Form
+      setZone('');
+      setOperatorName('');
+      setPhone('');
+      setEmail('');
+      setAadharNumber('');
+      setPanNumber('');
+      setBankAccount('');
+      setIfscCode('');
+      setBankName('');
+    } catch (err) {
+      showToast(err.message || 'Network error allocating franchise', 'error');
+    }
   };
 
   return (

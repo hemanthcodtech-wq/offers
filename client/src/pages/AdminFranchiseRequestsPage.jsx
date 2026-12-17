@@ -27,14 +27,13 @@ export default function AdminFranchiseRequestsPage() {
     r.city.toLowerCase().includes(query.toLowerCase())
   );
 
-  const handleApprove = (req) => {
-    approveFranchiseRequest(req.id);
-    showToast(`Franchise partner application for "${req.applicantName}" approved! Zone allocated.`);
+  const handleApprove = async (req) => {
+    await approveFranchiseRequest(req.id);
   };
 
-  const handleReject = (req) => {
-    rejectFranchiseRequest(req.id);
-    showToast(`Franchise request for "${req.applicantName}" declined.`, 'error');
+  const handleReject = async (req) => {
+    const ok = await rejectFranchiseRequest(req.id);
+    if (ok) showToast(`Franchise request for "${req.applicantName}" declined.`, 'error');
   };
 
   return (

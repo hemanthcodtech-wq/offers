@@ -716,7 +716,9 @@ router.post('/switch-to-business', async (req, res) => {
 // DELETE /api/auth/delete-account - Permanently delete user account (Play Store requirement)
 router.delete('/delete-account', async (req, res) => {
   try {
-    let targetEmail = req.body?.email?.trim()?.toLowerCase();
+    const requestedEmail = req.body?.email?.trim()?.toLowerCase();
+    const password = req.body?.password;
+    let targetEmail = null;
     let targetId = null;
 
     const authHeader = req.headers.authorization;
@@ -726,18 +728,41 @@ router.delete('/delete-account', async (req, res) => {
         targetId = decoded.id;
         if (decoded.email) targetEmail = decoded.email.toLowerCase();
       } catch {
-        // Ignore invalid token and fall back to email if provided
+        return res.status(401).json({ success: false, message: 'Invalid or expired session. Please log in again.' });
       }
     }
 
-    if (!targetId && !targetEmail) {
-      return res.status(400).json({ success: false, message: 'Email or valid authentication token is required.' });
+    if (!targetId) {
+      if (!requestedEmail || !password) {
+        return res.status(401).json({
+          success: false,
+          message: 'Please log in or provide your account email and password to delete your account.'
+        });
+      }
+
+      let userRecord = null;
+      if (isDbConnected()) {
+        const rows = await sql`SELECT id, email, password_hash FROM users WHERE LOWER(email) = ${requestedEmail} LIMIT 1`;
+        if (rows.length > 0) userRecord = rows[0];
+      }
+      if (!userRecord) {
+        userRecord = inMemoryUsers.find((u) => u.email?.toLowerCase() === requestedEmail) || null;
+      }
+
+      const storedHash = userRecord?.password_hash || userRecord?.passwordHash;
+      const passwordValid = userRecord && storedHash ? await bcrypt.compare(password, storedHash) : false;
+      if (!passwordValid) {
+        return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+      }
+
+      targetId = userRecord.id;
+      targetEmail = userRecord.email.toLowerCase();
     }
 
     if (isDbConnected()) {
       if (targetId) {
         await sql`DELETE FROM users WHERE id = ${targetId}`;
-      } else {
+      } else if (targetEmail) {
         await sql`DELETE FROM users WHERE LOWER(email) = ${targetEmail}`;
       }
     }

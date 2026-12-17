@@ -23,14 +23,14 @@ export default function AdminOfferRequestsPage() {
     r.category.toLowerCase().includes(query.toLowerCase())
   );
 
-  const handleApprove = (req) => {
-    approveOfferRequest(req.id);
-    showToast(`Deal "${req.title}" approved and live in customer feed!`);
+  const handleApprove = async (req) => {
+    const ok = await approveOfferRequest(req.id);
+    if (ok) showToast(`Deal "${req.title}" approved and live in customer feed!`);
   };
 
-  const handleReject = (req) => {
-    rejectOfferRequest(req.id);
-    showToast(`Offer "${req.title}" declined.`, 'error');
+  const handleReject = async (req) => {
+    const ok = await rejectOfferRequest(req.id);
+    if (ok) showToast(`Offer "${req.title}" declined.`, 'error');
   };
 
   return (

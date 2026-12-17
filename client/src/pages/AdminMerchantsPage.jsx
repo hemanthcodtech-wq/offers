@@ -45,46 +45,69 @@ export default function AdminMerchantsPage() {
     return matchesQuery && matchesFilter;
   });
 
-  const handleCreateShop = (e) => {
+  const handleCreateShop = async (e) => {
     e.preventDefault();
     if (!businessName.trim() || !owner.trim() || !phone.trim()) {
       showToast('Please fill shop name, owner name, and phone', 'error');
       return;
     }
 
-    addMerchant({
-      businessName,
-      owner,
-      phone,
-      email: email || `${owner.toLowerCase().replace(/\s+/g, '')}@gmail.com`,
-      city,
-      category,
-      discount: discount.includes('%') ? discount : `${discount}%`,
-      headline: headline || `Grand Discount Offer at ${businessName}`,
-      plan: '₹499/mo Merchant Pass'
-    });
+    const cleanEmail = email || `${owner.toLowerCase().replace(/\s+/g, '')}@gmail.com`;
+    const cleanDiscount = discount.includes('%') ? discount : `${discount}%`;
+    const cleanHeadline = headline || `Grand Discount Offer at ${businessName}`;
 
     try {
-      api.postMerchant({
+      const mchRes = await api.postMerchant({
         businessName,
         owner,
         phone,
-        email: email || `${owner.toLowerCase().replace(/\s+/g, '')}@gmail.com`,
+        email: cleanEmail,
         city,
         category,
         plan: '₹499/mo Merchant Pass'
       });
-    } catch (e) {}
 
-    showToast(`Store "${businessName}" successfully onboarded into platform!`);
-    setShowAddModal(false);
+      if (!mchRes?.success) {
+        showToast(mchRes?.message || 'Failed to save shop to database', 'error');
+        return;
+      }
 
-    // Reset Form
-    setBusinessName('');
-    setOwner('');
-    setPhone('');
-    setEmail('');
-    setHeadline('');
+      // Also persist the initial store offer in Postgres so it appears on the live website
+      await api.postOffer({
+        title: businessName,
+        discount: cleanDiscount,
+        description: cleanHeadline,
+        category,
+        phone,
+        location: `${city} City`,
+        postedBy: owner,
+        postedByRole: 'Business'
+      });
+
+      addMerchant({
+        businessName,
+        owner,
+        phone,
+        email: cleanEmail,
+        city,
+        category,
+        discount: cleanDiscount,
+        headline: cleanHeadline,
+        plan: '₹499/mo Merchant Pass'
+      });
+
+      showToast(`Store "${businessName}" successfully onboarded into platform!`);
+      setShowAddModal(false);
+
+      // Reset Form
+      setBusinessName('');
+      setOwner('');
+      setPhone('');
+      setEmail('');
+      setHeadline('');
+    } catch (err) {
+      showToast(err.message || 'Network error saving store', 'error');
+    }
   };
 
   return (

@@ -705,33 +705,56 @@ export const AppProvider = ({ children }) => {
 
   const toggleCustomerStatus = async (id) => {
     const current = customers.find(c => c.id === id);
-    const nextStatus = current?.status === 'Active' ? 'Suspended' : 'Active';
+    if (!current) return;
+    const prevStatus = current.status;
+    const nextStatus = prevStatus === 'Active' ? 'Suspended' : 'Active';
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, status: nextStatus } : c));
     try {
-      await api.updateUserStatus(id, nextStatus);
-    } catch (e) {}
+      const res = await api.updateUserStatus(id, nextStatus);
+      if (!res?.success) throw new Error(res?.message || 'Failed to update user status');
+    } catch (err) {
+      setCustomers(prev => prev.map(c => c.id === id ? { ...c, status: prevStatus } : c));
+      showToast(err.message || 'Could not update user status', 'error');
+    }
   };
 
   const toggleMerchantStatus = async (id) => {
     const current = merchants.find(m => m.id === id);
-    const nextStatus = current?.status === 'Verified' ? 'Suspended' : 'Verified';
+    if (!current) return;
+    const prevStatus = current.status;
+    const nextStatus = prevStatus === 'Verified' ? 'Suspended' : 'Verified';
     setMerchants(prev => prev.map(m => m.id === id ? { ...m, status: nextStatus } : m));
     try {
-      await api.updateMerchantStatus(id, nextStatus);
-    } catch (e) {}
+      const res = await api.updateMerchantStatus(id, nextStatus);
+      if (!res?.success) throw new Error(res?.message || 'Failed to update merchant status');
+    } catch (err) {
+      setMerchants(prev => prev.map(m => m.id === id ? { ...m, status: prevStatus } : m));
+      showToast(err.message || 'Could not update merchant status', 'error');
+    }
   };
 
   const toggleFranchiseStatus = async (id) => {
     const current = franchises.find(f => f.id === id);
-    const nextStatus = current?.status === 'Active' ? 'Suspended' : 'Active';
+    if (!current) return;
+    const prevStatus = current.status;
+    const nextStatus = prevStatus === 'Active' ? 'Suspended' : 'Active';
     setFranchises(prev => prev.map(f => f.id === id ? { ...f, status: nextStatus } : f));
     try {
-      await api.updateFranchiseStatus(id, nextStatus);
-    } catch (e) {}
+      const res = await api.updateFranchiseStatus(id, nextStatus);
+      if (!res?.success) throw new Error(res?.message || 'Failed to update franchise status');
+    } catch (err) {
+      setFranchises(prev => prev.map(f => f.id === id ? { ...f, status: prevStatus } : f));
+      showToast(err.message || 'Could not update franchise status', 'error');
+    }
   };
 
   // Request Queues Actions
-  const submitShopRequest = (shopData) => {
+  const submitShopRequest = async (shopData) => {
+    const res = await api.submitAdminRequest('shop', shopData);
+    if (res?.success && res.data) {
+      setShopRequests(prev => [res.data, ...prev]);
+      return res.data;
+    }
     const newReq = {
       id: `req-shop-${Date.now()}`,
       requestedAt: 'Just now',
@@ -739,11 +762,18 @@ export const AppProvider = ({ children }) => {
       ...shopData
     };
     setShopRequests(prev => [newReq, ...prev]);
+    return newReq;
   };
 
-  const approveShopRequest = (id) => {
+  const approveShopRequest = async (id) => {
     const req = shopRequests.find(r => r.id === id);
-    if (!req) return;
+    if (!req) return false;
+
+    const res = await api.actionAdminRequest(id, 'approve');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to approve shop request', 'error');
+      return false;
+    }
 
     addMerchant({
       businessName: req.businessName,
@@ -758,13 +788,26 @@ export const AppProvider = ({ children }) => {
     });
 
     setShopRequests(prev => prev.filter(r => r.id !== id));
+    fetchLiveAdminData();
+    return true;
   };
 
-  const rejectShopRequest = (id) => {
+  const rejectShopRequest = async (id) => {
+    const res = await api.actionAdminRequest(id, 'reject');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to reject shop request', 'error');
+      return false;
+    }
     setShopRequests(prev => prev.filter(r => r.id !== id));
+    return true;
   };
 
-  const submitFranchiseRequest = (frcData) => {
+  const submitFranchiseRequest = async (frcData) => {
+    const res = await api.submitAdminRequest('franchise', frcData);
+    if (res?.success && res.data) {
+      setFranchiseRequests(prev => [res.data, ...prev]);
+      return res.data;
+    }
     const newReq = {
       id: `req-frc-${Date.now()}`,
       requestedAt: 'Just now',
@@ -772,11 +815,18 @@ export const AppProvider = ({ children }) => {
       ...frcData
     };
     setFranchiseRequests(prev => [newReq, ...prev]);
+    return newReq;
   };
 
-  const approveFranchiseRequest = (id) => {
+  const approveFranchiseRequest = async (id) => {
     const req = franchiseRequests.find(r => r.id === id);
-    if (!req) return;
+    if (!req) return false;
+
+    const res = await api.actionAdminRequest(id, 'approve');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to approve franchise request', 'error');
+      return false;
+    }
 
     addFranchise({
       zone: req.zone,
@@ -794,28 +844,27 @@ export const AppProvider = ({ children }) => {
     });
 
     setFranchiseRequests(prev => prev.filter(r => r.id !== id));
-    try {
-      api.actionAdminRequest(id, 'approve');
-    } catch (e) {}
-    setFranchiseApproved(true);
-    localStorage.setItem('offers_now_franchise_approved', 'true');
-    setUser(prev => ({
-      ...prev,
-      plan: 'Franchise Head (Active)',
-      planDesc: 'Approved & Zone Allocated',
-      isApprovedFranchise: true
-    }));
+    fetchLiveAdminData();
     showToast(`Franchise application approved for ${req.applicantName}! Zone unlocked 🚀`, 'success');
+    return true;
   };
 
-  const rejectFranchiseRequest = (id) => {
+  const rejectFranchiseRequest = async (id) => {
+    const res = await api.actionAdminRequest(id, 'reject');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to reject franchise request', 'error');
+      return false;
+    }
     setFranchiseRequests(prev => prev.filter(r => r.id !== id));
-    try {
-      api.actionAdminRequest(id, 'reject');
-    } catch (e) {}
+    return true;
   };
 
-  const submitOfferRequest = (offerData) => {
+  const submitOfferRequest = async (offerData) => {
+    const res = await api.submitAdminRequest('offer', offerData);
+    if (res?.success && res.data) {
+      setOfferRequests(prev => [res.data, ...prev]);
+      return res.data;
+    }
     const newReq = {
       id: `req-ofr-${Date.now()}`,
       submittedAt: 'Just now',
@@ -823,37 +872,45 @@ export const AppProvider = ({ children }) => {
       ...offerData
     };
     setOfferRequests(prev => [newReq, ...prev]);
+    return newReq;
   };
 
-  const approveOfferRequest = (id) => {
+  const approveOfferRequest = async (id) => {
     const req = offerRequests.find(r => r.id === id);
-    if (!req) return;
+    if (!req) return false;
 
-    const newOffer = {
-      id: `live-ofr-${Date.now()}`,
-      title: req.shopName || req.title,
-      tag: 'Special Offer',
-      badge: req.discount?.includes('%') ? req.discount : `${req.discount}% OFF`,
-      discount: req.discount?.includes('%') ? req.discount : `${req.discount}%`,
-      description: req.title,
-      longDescription: req.description,
-      category: req.category,
-      distance: '0.8 km',
-      location: `${req.city || 'Hyderabad'} City`,
-      phone: req.phone || '+91 98765 43210',
-      bannerImage: req.bannerImage || 'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
-      terms: ['Present offer in-store before billing', 'Valid till ' + (req.validTill || '31 Dec 2026')]
-    };
-    setOffers(prev => [newOffer, ...prev]);
+    const res = await api.actionAdminRequest(id, 'approve');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to approve offer request', 'error');
+      return false;
+    }
+
+    const liveOffers = await api.getOffers();
+    if (Array.isArray(liveOffers) && liveOffers.length > 0) {
+      setOffers(liveOffers);
+    }
     setOfferRequests(prev => prev.filter(r => r.id !== id));
+    return true;
   };
 
-  const rejectOfferRequest = (id) => {
+  const rejectOfferRequest = async (id) => {
+    const res = await api.actionAdminRequest(id, 'reject');
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to reject offer request', 'error');
+      return false;
+    }
     setOfferRequests(prev => prev.filter(r => r.id !== id));
+    return true;
   };
 
-  const deleteOffer = (id) => {
+  const deleteOffer = async (id) => {
+    const res = await api.deleteOffer(id);
+    if (!res?.success) {
+      showToast(res?.message || 'Failed to delete offer', 'error');
+      return false;
+    }
     setOffers(prev => prev.filter(o => o.id !== id));
+    return true;
   };
 
   return (

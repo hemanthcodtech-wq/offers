@@ -25,14 +25,14 @@ export default function AdminShopRequestsPage() {
     r.city.toLowerCase().includes(query.toLowerCase())
   );
 
-  const handleApprove = (req) => {
-    approveShopRequest(req.id);
-    showToast(`Store "${req.businessName}" approved! Merchant Pass activated.`);
+  const handleApprove = async (req) => {
+    const ok = await approveShopRequest(req.id);
+    if (ok) showToast(`Store "${req.businessName}" approved! Merchant Pass activated.`);
   };
 
-  const handleReject = (req) => {
-    rejectShopRequest(req.id);
-    showToast(`Shop request for "${req.businessName}" rejected.`, 'error');
+  const handleReject = async (req) => {
+    const ok = await rejectShopRequest(req.id);
+    if (ok) showToast(`Shop request for "${req.businessName}" rejected.`, 'error');
   };
 
   return (

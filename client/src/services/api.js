@@ -159,6 +159,17 @@ export const api = {
     }
   },
 
+  deleteOffer: async (id) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/offers/${id}`, {
+        method: 'DELETE'
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message };
+    }
+  },
+
   // Admin & Users
   getAdminUsers: async () => {
     try {
@@ -450,6 +461,24 @@ export const api = {
       return await res.json();
     } catch (err) {
       return { success: false, message: err.message || 'Image upload failed' };
+    }
+  },
+
+  deleteAccount: async ({ email, password } = {}) => {
+    try {
+      const token = localStorage.getItem('offers_now_token') || localStorage.getItem('token');
+      const res = await fetch(`${API_BASE_URL}/auth/delete-account`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, ...data };
+    } catch (err) {
+      return { ok: false, success: false, message: err.message || 'Unable to delete account' };
     }
   }
 };

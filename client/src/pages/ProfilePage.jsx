@@ -55,7 +55,10 @@ export default function ProfilePage() {
       title: 'Support & Legal',
       items: [
         { icon: HelpCircle, label: '24/7 Customer Help & FAQs', count: '', path: '/profile/help', color: '#a0a0ab' },
-        { icon: Info, label: 'About Offers NOW Network', count: 'v2.4.0', path: '/profile/about', color: '#a0a0ab' }
+        { icon: Info, label: 'About Offers NOW Network', count: 'v2.4.0', path: '/profile/about', color: '#a0a0ab' },
+        { icon: ShieldCheck, label: 'Privacy Policy', count: '', path: '/privacy', color: '#a0a0ab' },
+        { icon: Info, label: 'Terms of Service', count: '', path: '/terms', color: '#a0a0ab' },
+        { icon: LogOut, label: 'Delete My Account', count: 'Permanent', path: '/delete-account', color: '#ef4444' }
       ]
     }
   ];

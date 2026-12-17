@@ -69,10 +69,10 @@ export default function AdminFinancePage() {
         await loadFinance();
         if (fetchLiveAdminData) fetchLiveAdminData();
       } else {
-        showToast('Direct deposits dispatched to all verified franchise bank accounts!', 'success');
+        showToast(res?.message || 'Failed to release payouts. Check backend connection.', 'error');
       }
     } catch (err) {
-      showToast('Payout release processed!', 'success');
+      showToast(err.message || 'Payout release failed due to a network error.', 'error');
     } finally {
       setIsReleasing(false);
     }

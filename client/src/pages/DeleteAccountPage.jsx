@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Trash2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import api from '../services/api';
 
 export default function DeleteAccountPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout, showToast } = useApp();
   const [email, setEmail] = useState(user?.email || '');
+  const [password, setPassword] = useState('');
   const [confirmText, setConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -20,19 +22,12 @@ export default function DeleteAccountPage() {
 
     setIsDeleting(true);
     try {
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      const token = localStorage.getItem('offers_now_token') || localStorage.getItem('token');
-      const res = await fetch(`${apiBase}/api/auth/delete-account`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ email: email.trim() })
+      const data = await api.deleteAccount({
+        email: email.trim(),
+        ...(password ? { password } : {})
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+      if (!data.ok && !data.success) {
         throw new Error(data.message || 'Failed to delete account');
       }
 
@@ -147,6 +142,31 @@ export default function DeleteAccountPage() {
                     }}
                   />
                 </div>
+
+                {!isAuthenticated && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '13px', color: '#9ca3af', marginBottom: '6px' }}>
+                      Account Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        background: '#0c0c0e',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        color: '#fff',
+                        fontSize: '14px',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: '#9ca3af', marginBottom: '6px' }}>

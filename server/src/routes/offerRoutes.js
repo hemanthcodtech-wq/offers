@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
       }
       if (rows.length > 0) {
         // Map database columns to camelCase expected by client
-        const mapped = rows.map(r => ({
+        let mapped = rows.map(r => ({
           id: r.id,
           title: r.title,
           tag: r.tag,
@@ -52,6 +52,16 @@ router.get('/', async (req, res) => {
           terms: Array.isArray(r.terms) ? r.terms : [],
           addedByFranchise: r.added_by_franchise || null
         }));
+        if (category && category !== 'All') {
+          mapped = mapped.filter(o => o.category?.toLowerCase() === category.toLowerCase());
+        }
+        if (search) {
+          const q = search.toLowerCase();
+          mapped = mapped.filter(o =>
+            o.title?.toLowerCase().includes(q) ||
+            o.description?.toLowerCase().includes(q)
+          );
+        }
         return res.json({ success: true, count: mapped.length, data: mapped, source: 'neon' });
       }
     }
@@ -265,6 +275,22 @@ router.post('/', async (req, res) => {
     });
   } catch (err) {
     console.error('[OFFERS] Offer post error:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/offers/:id - Delete an offer from DB and fallback list
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (isDbConnected()) {
+      await sql`DELETE FROM offers WHERE id = ${id}`;
+    }
+    const idx = fallbackOffers.findIndex(o => o.id === id);
+    if (idx !== -1) fallbackOffers.splice(idx, 1);
+    res.json({ success: true, message: 'Offer deleted successfully' });
+  } catch (err) {
+    console.error('[OFFERS] Delete offer error:', err);
     res.status(500).json({ success: false, message: err.message });
   }
 });
