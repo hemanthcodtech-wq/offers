@@ -4,7 +4,7 @@ import Header from '../components/Header';
 import MapboxLocationPicker from '../components/MapboxLocationPicker';
 import { useApp } from '../context/AppContext';
 import api from '../services/api';
-import { openRazorpayCheckout } from '../utils/razorpayCheckout';
+import QrPaymentModal from '../components/QrPaymentModal';
 import {
   Store,
   MapPin,
@@ -120,7 +120,13 @@ export default function FranchiseRegisterBusinessPage() {
     showToast(`Payment verified & ${shopName} onboarded to your territory! 🚀`, 'success');
   };
 
+  const [showQrModal, setShowQrModal] = useState(false);
   const selectedAmount = planSelected === 'annual_4999' ? 4999 : planSelected === 'quarterly_1299' ? 1299 : 499;
+  const planLabel = planSelected === 'annual_4999'
+    ? '₹4999 Annual Merchant Pass'
+    : planSelected === 'quarterly_1299'
+    ? '₹1299 Quarterly Pass'
+    : '₹499/mo Merchant Pass';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -128,78 +134,7 @@ export default function FranchiseRegisterBusinessPage() {
       showToast('Please fill all mandatory fields including Email ID', 'error');
       return;
     }
-    setIsSubmitting(true);
-
-    const planLabel = planSelected === 'annual_4999'
-      ? '₹4999 Annual Merchant Pass'
-      : planSelected === 'quarterly_1299'
-      ? '₹1299 Quarterly Pass'
-      : '₹499/mo Merchant Pass';
-
-    try {
-      const orderRes = await api.createPaymentOrder(selectedAmount, planLabel, email.trim() || user?.email);
-      if (!orderRes.success) {
-        showToast(orderRes.message || 'Could not initiate Razorpay order.', 'error');
-        setIsSubmitting(false);
-        return;
-      }
-
-      const isNativeCap = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.Plugins?.NativeRazorpay);
-      if (orderRes.isSimulated || (!isNativeCap && !window.Razorpay) || orderRes.keyId === 'rzp_test_placeholder') {
-        setTimeout(async () => {
-          await api.verifyPayment({
-            razorpay_order_id: orderRes.orderId,
-            razorpay_payment_id: `pay_sim_${Date.now()}`,
-            userEmail: email.trim().toLowerCase(),
-            isSimulated: true
-          });
-          await completeOnboarding(planLabel);
-        }, 1000);
-        return;
-      }
-
-      await openRazorpayCheckout({
-        options: {
-          key: orderRes.keyId,
-          amount: orderRes.amount,
-          currency: orderRes.currency,
-          name: 'Offers NOW',
-          description: `${planLabel} — ${shopName.trim()}`,
-          order_id: orderRes.orderId,
-          prefill: {
-            name: ownerName.trim(),
-            email: email.trim(),
-            contact: phone.trim()
-          },
-          theme: { color: '#ffd700' }
-        },
-        onSuccess: async (response) => {
-          const verifyRes = await api.verifyPayment({
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-            userEmail: email.trim().toLowerCase()
-          });
-          if (verifyRes.success) {
-            await completeOnboarding(planLabel);
-          } else {
-            setIsSubmitting(false);
-            showToast(verifyRes.message || 'Payment verification failed', 'error');
-          }
-        },
-        onFailure: (message) => {
-          setIsSubmitting(false);
-          showToast(message || 'Payment Failed', 'error');
-        },
-        onDismiss: () => {
-          setIsSubmitting(false);
-          showToast('Payment cancelled', 'info');
-        }
-      });
-    } catch (err) {
-      setIsSubmitting(false);
-      showToast('Payment error: ' + err.message, 'error');
-    }
+    setShowQrModal(true);
   };
 
   return (
@@ -642,6 +577,21 @@ export default function FranchiseRegisterBusinessPage() {
           </form>
         )}
       </div>
+
+      <QrPaymentModal
+        isOpen={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        amount={selectedAmount}
+        planType={planLabel}
+        customerName={ownerName.trim() || shopName.trim()}
+        customerEmail={email.trim().toLowerCase()}
+        customerPhone={phone.trim()}
+        role="Business"
+        onSubmitted={async () => {
+          setShowQrModal(false);
+          await completeOnboarding(planLabel);
+        }}
+      />
     </div>
   );
 }

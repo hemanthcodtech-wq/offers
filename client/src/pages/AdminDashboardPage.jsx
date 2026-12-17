@@ -328,7 +328,51 @@ export default function AdminDashboardPage() {
             <ArrowRight size={18} color="#ffd700" />
           </div>
 
-          {/* 4. Broadcast Notification Center */}
+          {/* 4. QR Payments & UTR Approvals */}
+          <div
+            onClick={() => navigate('/admin/payments')}
+            style={{
+              background: 'linear-gradient(90deg, #1b1808 0%, #151518 100%)',
+              borderRadius: '18px',
+              border: '1.5px solid #ffd700',
+              padding: '16px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+              boxShadow: '0 4px 18px rgba(255, 215, 0, 0.15)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '14px',
+                backgroundColor: 'rgba(255, 215, 0, 0.2)',
+                border: '1.5px solid #ffd700',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#ffd700'
+              }}>
+                <DollarSign size={22} />
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h4 style={{ fontSize: '16px', fontWeight: '900', color: '#ffd700' }}>QR Payments &amp; UTR Approvals</h4>
+                  <span style={{ fontSize: '10px', fontWeight: '800', color: '#000', background: '#ffd700', padding: '2px 7px', borderRadius: '8px' }}>
+                    Upload QR
+                  </span>
+                </div>
+                <p style={{ fontSize: '12px', color: '#aaa', marginTop: '2px' }}>
+                  Upload UPI QR code, verify customer UTRs &amp; activate passes
+                </p>
+              </div>
+            </div>
+            <ArrowRight size={18} color="#ffd700" />
+          </div>
+
+          {/* 5. Broadcast Notification Center */}
           <div
             onClick={() => navigate('/admin/notifications')}
             style={{

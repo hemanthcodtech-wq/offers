@@ -29,6 +29,7 @@ import AdminCustomersPage from './pages/AdminCustomersPage';
 import AdminMerchantsPage from './pages/AdminMerchantsPage';
 import AdminFranchisesPage from './pages/AdminFranchisesPage';
 import AdminFinancePage from './pages/AdminFinancePage';
+import AdminPaymentsPage from './pages/AdminPaymentsPage';
 import AdminShopRequestsPage from './pages/AdminShopRequestsPage';
 import AdminFranchiseRequestsPage from './pages/AdminFranchiseRequestsPage';
 import AdminOfferRequestsPage from './pages/AdminOfferRequestsPage';
@@ -221,6 +222,7 @@ function AppLayout() {
             <Route path="/admin/merchants" element={<ProtectedRoute allowedRoles={['Admin']}><AdminMerchantsPage /></ProtectedRoute>} />
             <Route path="/admin/franchises" element={<ProtectedRoute allowedRoles={['Admin']}><AdminFranchisesPage /></ProtectedRoute>} />
             <Route path="/admin/finance" element={<ProtectedRoute allowedRoles={['Admin']}><AdminFinancePage /></ProtectedRoute>} />
+            <Route path="/admin/payments" element={<ProtectedRoute allowedRoles={['Admin']}><AdminPaymentsPage /></ProtectedRoute>} />
             <Route path="/admin/shop-requests" element={<ProtectedRoute allowedRoles={['Admin']}><AdminShopRequestsPage /></ProtectedRoute>} />
             <Route path="/admin/franchise-requests" element={<ProtectedRoute allowedRoles={['Admin']}><AdminFranchiseRequestsPage /></ProtectedRoute>} />
             <Route path="/admin/offer-requests" element={<ProtectedRoute allowedRoles={['Admin']}><AdminOfferRequestsPage /></ProtectedRoute>} />

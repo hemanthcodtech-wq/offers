@@ -147,14 +147,49 @@ test('Admin, Notifications, and Payment routes respond properly', async () => {
     });
     assert.equal(delNotifRes.status, 200);
 
-    const orderRes = await fetch(`${baseUrl}/api/payment/create-order`, {
+    const qrSaveRes = await fetch(`${baseUrl}/api/payment/qr-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        qrImageUrl: 'https://example.com/qr.png',
+        upiId: 'offersnow@okaxis',
+        merchantName: 'Offers NOW'
+      })
+    });
+    assert.equal(qrSaveRes.status, 200);
+    const qrSaveBody = await qrSaveRes.json();
+    assert.equal(qrSaveBody.data.upiId, 'offersnow@okaxis');
+
+    const utrRes = await fetch(`${baseUrl}/api/payment/submit-utr`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: 499, userEmail: 'test@offersnow.in' })
+      body: JSON.stringify({
+        customerName: 'QA Buyer',
+        customerEmail: 'buyer@offersnow.in',
+        customerPhone: '+91 98765 00001',
+        role: 'Business',
+        planType: '₹499/mo Merchant Growth Pass',
+        amount: 499,
+        utrNumber: 'UTR435128904512'
+      })
     });
-    assert.equal(orderRes.status, 200);
-    const orderBody = await orderRes.json();
-    assert.equal(orderBody.success, true);
-    assert.ok(orderBody.orderId);
+    assert.equal(utrRes.status, 201);
+    const utrBody = await utrRes.json();
+    assert.equal(utrBody.data.status, 'Pending');
+
+    const approveRes = await fetch(`${baseUrl}/api/payment/submissions/${utrBody.data.id}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'approve' })
+    });
+    assert.equal(approveRes.status, 200);
+    const approveBody = await approveRes.json();
+    assert.equal(approveBody.data.status, 'Approved');
+
+    const listRes = await fetch(`${baseUrl}/api/payment/submissions`);
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.equal(listBody.summary.totalCollected, 499);
+    assert.equal(listBody.summary.merchantCount, 1);
   });
 });

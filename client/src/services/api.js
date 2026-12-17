@@ -330,7 +330,74 @@ export const api = {
     }
   },
 
-  // Razorpay Payments
+  // QR & UTR Payments
+  getPaymentQrSettings: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/qr-settings`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Unable to load payment QR' };
+    }
+  },
+
+  savePaymentQrSettings: async (settingsData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/qr-settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settingsData)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Failed to save QR settings' };
+    }
+  },
+
+  submitPaymentUtr: async (payload) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/submit-utr`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Failed to submit UTR' };
+    }
+  },
+
+  getPaymentSubmissions: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/submissions`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, data: [], summary: {} };
+    }
+  },
+
+  getMyPaymentStatus: async (email) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/my-status?email=${encodeURIComponent(email)}`);
+      return await res.json();
+    } catch (err) {
+      return { success: false, data: null };
+    }
+  },
+
+  actionPaymentSubmission: async (id, action, adminNote = '') => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/payment/submissions/${id}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, adminNote })
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, message: err.message || 'Failed to update payment status' };
+    }
+  },
+
+  // Razorpay Payments (Legacy)
   getPaymentConfig: async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/payment/config`);

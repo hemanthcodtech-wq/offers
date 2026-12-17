@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import { useApp } from '../context/AppContext';
 import api from '../services/api';
-import { openRazorpayCheckout } from '../utils/razorpayCheckout';
+import QrPaymentModal from '../components/QrPaymentModal';
 import {
   Store,
   Upload,
@@ -662,8 +662,10 @@ export default function BusinessPanelPage() {
             </div>
 
             <button
-              onClick={handleRazorpayPayment}
-              disabled={isProcessingPayment}
+              onClick={() => {
+                setShowPaymentModal(false);
+                setIsProcessingPayment(true);
+              }}
               style={{
                 width: '100%',
                 background: 'linear-gradient(180deg, #ffde59 0%, #f4b400 100%)',
@@ -681,18 +683,23 @@ export default function BusinessPanelPage() {
                 boxShadow: '0 4px 18px rgba(244, 180, 0, 0.45)'
               }}
             >
-              {isProcessingPayment ? (
-                <span>Connecting to Razorpay... ⏳</span>
-              ) : (
-                <>
-                  <span>Pay ₹499 via Razorpay</span>
-                  <ArrowRight size={16} strokeWidth={3} />
-                </>
-              )}
+              <span>Pay ₹499 via UPI QR</span>
+              <ArrowRight size={16} strokeWidth={3} />
             </button>
           </div>
         </div>
       )}
+
+      <QrPaymentModal
+        isOpen={isProcessingPayment}
+        onClose={() => setIsProcessingPayment(false)}
+        amount={499}
+        planType="₹499/mo Merchant Growth Pass"
+        customerName={user?.name}
+        customerEmail={user?.email}
+        customerPhone={user?.phone}
+        role="Business"
+      />
     </div>
   );
 }

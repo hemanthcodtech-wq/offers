@@ -158,6 +158,37 @@ export async function initDb() {
       );
     `;
 
+    // 8. Admin Payment QR Settings Table
+    await sql`
+      CREATE TABLE IF NOT EXISTS payment_settings (
+        id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+        qr_image_url TEXT DEFAULT '',
+        upi_id VARCHAR(255) DEFAULT '',
+        merchant_name VARCHAR(255) DEFAULT 'Offers NOW',
+        instructions TEXT DEFAULT 'Scan the QR code with any UPI app (GPay, PhonePe, Paytm) and submit your 12-digit UTR number.',
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `;
+
+    // 9. Customer/Merchant UTR Payment Submissions Table
+    await sql`
+      CREATE TABLE IF NOT EXISTS payment_submissions (
+        id VARCHAR(64) PRIMARY KEY,
+        user_id VARCHAR(64),
+        customer_name VARCHAR(255) NOT NULL,
+        customer_email VARCHAR(255) NOT NULL,
+        customer_phone VARCHAR(64) DEFAULT '',
+        role VARCHAR(64) DEFAULT 'User',
+        plan_type VARCHAR(128) NOT NULL,
+        amount NUMERIC(12, 2) NOT NULL,
+        utr_number VARCHAR(128) NOT NULL,
+        status VARCHAR(32) DEFAULT 'Pending',
+        admin_note TEXT DEFAULT '',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TIMESTAMP WITH TIME ZONE
+      );
+    `;
+
     console.log('✅ Neon Postgres Database tables verified & initialized successfully!');
   } catch (err) {
     console.error('❌ Error initializing Neon database tables:', err.message);

@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import Header from '../components/Header';
+import QrPaymentModal from '../components/QrPaymentModal';
 import { useApp } from '../context/AppContext';
 import { Crown, CheckCircle2, ShieldCheck, Zap, Sparkles, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function SubscribePage() {
   const navigate = useNavigate();
-  const { showToast } = useApp();
+  const { user } = useApp();
   const [selectedPlan, setSelectedPlan] = useState('monthly');
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const plans = [
     {
@@ -171,7 +173,7 @@ export default function SubscribePage() {
 
         {/* Subscribe Action Button */}
         <button
-          onClick={() => showToast(`VIP Pass (${selectedPlan === 'monthly' ? '₹9/Month' : '₹89/Year'}) activated! Enjoy ad-free deals.`)}
+          onClick={() => setShowQrModal(true)}
           className="gold-glow-button"
           style={{
             width: '100%',
@@ -186,9 +188,20 @@ export default function SubscribePage() {
             textAlign: 'center'
           }}
         >
-          Activate VIP Pass Now
+          Pay {selectedPlan === 'monthly' ? '₹9' : '₹89'} via UPI QR
         </button>
       </div>
+
+      <QrPaymentModal
+        isOpen={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        amount={selectedPlan === 'monthly' ? 9 : 89}
+        planType={selectedPlan === 'monthly' ? 'Monthly VIP Ad-Free Pass (₹9)' : 'Annual VIP Gold Membership (₹89)'}
+        customerName={user?.name}
+        customerEmail={user?.email}
+        customerPhone={user?.phone}
+        role={user?.role || 'User'}
+      />
     </div>
   );
 }

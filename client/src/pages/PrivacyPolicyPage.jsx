@@ -76,7 +76,7 @@ export default function PrivacyPolicyPage() {
             <h2 style={{ color: '#ffffff', fontSize: '18px', marginBottom: '8px' }}>5. Contact Us</h2>
             <p>
               If you have questions about this Privacy Policy, please contact us at{' '}
-              <a href="mailto:support@offersnow.app" style={{ color: '#ffd700' }}>support@offersnow.app</a>.
+              <a href="mailto:support@offersnow.in" style={{ color: '#ffd700' }}>support@offersnow.in</a>.
             </p>
           </section>
         </div>
