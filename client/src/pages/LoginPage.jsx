@@ -49,22 +49,11 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState('');
 
-  // Preset demo credentials helper per role (Admin is never pre-filled)
+  // Reset credentials whenever role is selected (no prefilled demo accounts)
   const handleSelectRole = (role) => {
     setSelectedRole(role);
-    if (role === 'Admin') {
-      setEmail('');
-      setPassword('');
-    } else if (role === 'Business') {
-      setEmail('suresh@srisaipmobiles.in');
-      setPassword('shop123');
-    } else if (role === 'Area Franchise') {
-      setEmail('franchise.hyd@offersnow.in');
-      setPassword('franchise123');
-    } else {
-      setEmail('user@offersnow.in');
-      setPassword('user123');
-    }
+    setEmail('');
+    setPassword('');
     setError('');
     setStep('enter_credentials');
   };
@@ -106,15 +95,8 @@ export default function LoginPage() {
           navigate('/home');
         }
       } else {
-        // Fallback for non-admin demo passwords only
-        if (selectedRole !== 'Admin' && (password === 'shop123' || password === 'franchise123' || password === 'user123')) {
-          loginWithCredentials(email, password, selectedRole);
-          showToast(`Logged in as ${selectedRole}`, 'success');
-          navigate(selectedRole === 'Business' ? '/business' : selectedRole === 'Area Franchise' ? '/franchise' : '/home');
-        } else {
-          setError(res.message || 'Invalid credentials. Please check your email and password.');
-          showToast(res.message || 'Authentication failed', 'error');
-        }
+        setError(res.message || 'Invalid credentials. Please check your email and password.');
+        showToast(res.message || 'Authentication failed', 'error');
       }
     } catch (err) {
       setIsLoading(false);
