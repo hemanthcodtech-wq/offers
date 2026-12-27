@@ -35,14 +35,11 @@ export default function BusinessPostOfferPage() {
   const [category, setCategory] = useState('Mobiles');
   const [headline, setHeadline] = useState('');
   const [details, setDetails] = useState('');
-  const [phone, setPhone] = useState('+91 98765 43210');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [validTill, setValidTill] = useState('31 Dec 2026');
   
   // Multi-image state: at least 1 image, can add up to 5 images
-  const [photos, setPhotos] = useState([
-    'https://images.unsplash.com/photo-1555421689-491a97ff2040?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=800&q=80'
-  ]);
+  const [photos, setPhotos] = useState([]);
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

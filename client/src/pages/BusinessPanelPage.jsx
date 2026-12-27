@@ -465,7 +465,7 @@ export default function BusinessPanelPage() {
               marginBottom: '20px',
               cursor: 'pointer'
             }}
-            onClick={() => navigate('/offers/sri-sai-mobiles')}
+            onClick={() => navigate(`/offers/${myLiveOffer.id}`)}
           >
             <img
               src={myLiveOffer?.bannerImage || '/logo.png'}
@@ -484,7 +484,7 @@ export default function BusinessPanelPage() {
                 <span className="live-beacon" />
                 <span>Status: LIVE</span>
                 <span>•</span>
-                <span style={{ color: '#ffd700' }}>12,410 Views</span>
+                <span style={{ color: '#ffd700' }}>{myLiveOffer?.views ?? 0} Views</span>
               </div>
             </div>
           </div>

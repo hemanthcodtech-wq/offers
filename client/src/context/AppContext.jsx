@@ -550,7 +550,7 @@ export const AppProvider = ({ children }) => {
     const updatedUser = {
       name: serverUserData?.name || (role === 'Admin' ? 'Super Admin' : email.split('@')[0] || 'Offers User'),
       email: serverUserData?.email || email,
-      phone: serverUserData?.phone || '+91 98765 00112',
+      phone: serverUserData?.phone || '',
       plan: serverUserData?.plan || (role === 'Admin' ? 'Master Admin Key' : isBiz ? (isPaid ? '₹499/mo Merchant Pass' : 'Unpaid Merchant') : isFranchise ? (isApprovedFranchise ? 'Franchise Head (Active)' : 'Pending Franchise Approval') : '₹9 Plan Active'),
       planDesc: serverUserData?.planDesc || (isBiz ? (isPaid ? 'Store Boost Active' : 'Payment Pending') : isFranchise ? (isApprovedFranchise ? 'Approved & Zone Allocated' : 'Under Admin Review') : 'Ad-Free Experience'),
       role: serverUserData?.role || role,

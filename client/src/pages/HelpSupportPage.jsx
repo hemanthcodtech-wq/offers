@@ -98,7 +98,7 @@ export default function HelpSupportPage() {
           marginBottom: '24px'
         }}>
           <div
-            onClick={() => window.location.href = 'tel:+919876543210'}
+            onClick={() => window.location.href = 'tel:+917989938718'}
             className="spring-card"
             style={{
               background: 'radial-gradient(circle at 50% 0%, rgba(255, 215, 0, 0.12) 0%, #131317 70%)',
@@ -111,8 +111,8 @@ export default function HelpSupportPage() {
             }}
           >
             <Phone size={26} color="#ffd700" style={{ margin: '0 auto 8px' }} />
-            <div style={{ fontSize: '14px', fontWeight: '900', color: '#fff' }}>Toll Free Call</div>
-            <div style={{ fontSize: '12px', color: '#ffd700', fontWeight: '700', marginTop: '2px' }}>1800-OFFERS-NOW</div>
+            <div style={{ fontSize: '14px', fontWeight: '900', color: '#fff' }}>Call Support</div>
+            <div style={{ fontSize: '12px', color: '#ffd700', fontWeight: '700', marginTop: '2px' }}>+91 79899 38718</div>
           </div>
 
           <div

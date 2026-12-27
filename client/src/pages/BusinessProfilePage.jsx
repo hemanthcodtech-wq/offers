@@ -89,7 +89,7 @@ export default function BusinessProfilePage() {
           color: '#ffffff',
           marginBottom: '2px'
         }}>
-          {user.role === 'Business' ? user.name : 'Suresh Verma (Sri Sai Mobiles)'}
+          {user?.name || 'Business Owner'}
         </h2>
 
         <p style={{
@@ -97,7 +97,7 @@ export default function BusinessProfilePage() {
           color: '#a0a0a8',
           marginBottom: '14px'
         }}>
-          suresh@business.offersnow.in • Merchant ID: OFR-MCH-8821
+          {user?.email || 'Merchant Account'} • Merchant ID: OFR-MCH-{String(user?.id || '001').slice(-4).toUpperCase()}
         </p>
 
         {/* ₹499 Merchant Pass Active Bar */}
